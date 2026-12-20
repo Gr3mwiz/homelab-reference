@@ -47,6 +47,21 @@ repository that includes this one as a Git submodule.
 To use it yourself, copy each `*.example` file, fill in your own values and keep the
 result out of version control.
 
+## Tooling
+
+Versions are pinned so that the same tools run on a laptop and in CI.
+
+Prerequisite: [mise](https://mise.jdx.dev/).
+
+```bash
+mise install    # OpenTofu, uv, gitleaks (.mise.toml)
+uv sync         # ansible-core, ansible-lint, yamllint, pre-commit (pyproject.toml + uv.lock)
+uv run ansible-galaxy collection install -r ansible/requirements.yml -p ansible/collections
+```
+
+All Python-based tools run via `uv run` (for example `uv run ansible-lint`), so the
+pinned versions in `.venv` are used instead of anything installed system-wide.
+
 ## Getting started
 
 Not yet available. Prerequisites and a quickstart will be added once the first
