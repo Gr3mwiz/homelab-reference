@@ -28,9 +28,9 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 ## Phase 0 – Foundation · `v0.1.0`
 - [x] Public repository created, commit e-mail privacy enabled
 - [ ] Tooling on the control node: git, uv, mise, pre-commit, gitleaks
-- [ ] `CLAUDE.md` with data rules and conventions
-- [ ] Base structure: folders, README (incl. "How this was built"), MIT license, `.gitignore`, `.editorconfig`
-- [ ] Roadmap in the repository (this file)
+- [x] `CLAUDE.md` with data rules and conventions
+- [x] Base structure: folders, README (incl. "How this was built"), MIT license, `.gitignore`, `.editorconfig`
+- [x] Roadmap in the repository (this file)
 - [ ] `CONTRIBUTING.md` (data rules, placeholder values) and `SECURITY.md` (scope: reference lab)
 - [ ] Pinned tool versions: `.mise.toml` (OpenTofu), `pyproject.toml` + `uv.lock` (ansible-core, ansible-lint), `ansible/requirements.yml`
 - [ ] Pre-commit hooks: gitleaks, yamllint, ansible-lint, `tofu fmt`, plus a local check against real-data patterns

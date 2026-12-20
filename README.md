@@ -16,6 +16,7 @@ explainable.
 ## Status
 
 Early work in progress (Phase 0: repository foundations). Nothing is deployable yet.
+See the [roadmap](docs/roadmap.md) for the phases and what is done so far.
 
 ## Repository layout
 
