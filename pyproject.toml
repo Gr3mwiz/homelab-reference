@@ -1,0 +1,15 @@
+[project]
+name = "homelab-reference"
+version = "0.0.0"
+description = "Pinned tooling for the reference homelab (not a Python package)"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "ansible-core==2.22.1",
+  "ansible-lint==26.11.1",
+  "yamllint==1.38.0",
+  "pre-commit==4.7.0",
+]
+
+[tool.uv]
+package = false
+required-version = ">=0.14.0"
