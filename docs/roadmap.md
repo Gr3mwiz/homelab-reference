@@ -34,8 +34,8 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] `CONTRIBUTING.md` (data rules, placeholder values) and `SECURITY.md` (scope: reference lab)
 - [x] Pinned tool versions: `.mise.toml` (OpenTofu), `pyproject.toml` + `uv.lock` (ansible-core, ansible-lint), `ansible/requirements.yml`
 - [x] Pre-commit hooks: gitleaks, yamllint, ansible-lint, `tofu fmt`, plus a local check against real-data patterns
-- [ ] CI (GitHub Actions) running the same checks on push and pull request
-- [ ] Decide secrets tooling (Ansible Vault vs. SOPS + age); ADR-0000 "Record architecture decisions", ADR-0002 "Two-repository model"
+- [x] CI (GitHub Actions) running the same checks on push and pull request
+- [x] Secrets tooling decided (SOPS + age, ADR-0004); ADR-0000 "Record architecture decisions", ADR-0002 "Two-repository model"
 - [ ] Branch protection on `main`, Conventional Commits, first pull request merged
 - [ ] GitHub issues and milestones (one milestone per phase)
 - [ ] Private companion repository wired up (submodule, encrypted secrets)
