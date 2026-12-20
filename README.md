@@ -1,0 +1,67 @@
+# homelab-reference
+
+A public **reference homelab**, built entirely as code:
+
+```
+Proxmox VE  →  OpenStack (Kolla-Ansible, all-in-one)  →  workloads
+```
+
+Provisioning is done with **OpenTofu**, configuration with **Ansible**.
+The goal is learning and a portfolio: every piece should be small, reviewable and
+explainable.
+
+> **This is a lab, not a production environment.** Defaults favour clarity over
+> resilience. Do not copy it into production without your own review.
+
+## Status
+
+Early work in progress (Phase 0: repository foundations). Nothing is deployable yet.
+
+## Repository layout
+
+```
+docs/            ADRs, runbooks, network plan, roadmap
+tofu/            modules/ and environments/
+ansible/         roles/, playbooks/, inventory examples
+scripts/         helper scripts (read-only diagnostics etc.)
+.github/         CI workflows
+```
+
+## Principles
+
+- **Everything as code.** No manual, undocumented changes.
+- **Idempotent.** A second Ansible run reports no changes.
+- **Pinned tooling.** Tool versions are pinned in the repo, not taken from the host.
+- **Decisions are recorded** as ADRs in `docs/adr/`.
+- **Show the *how*, not the *where*.** Generic hardening is documented openly;
+  environment-specific details are not.
+
+## No real data in this repository
+
+This repository is public and contains only placeholders: documentation-reserved IP
+ranges (RFC 5737), example hostnames and `*.example` files.
+Real values (addresses, hostnames, credentials, state) live in a separate private
+repository that includes this one as a Git submodule.
+
+To use it yourself, copy each `*.example` file, fill in your own values and keep the
+result out of version control.
+
+## Getting started
+
+Not yet available. Prerequisites and a quickstart will be added once the first
+modules and roles exist.
+
+## How this was built
+
+This project is built with AI assistance. [Claude](https://claude.com/claude-code)
+works as a pair programmer: it proposes changes, explains the reasoning and writes
+drafts. The maintainer reviews every change, runs everything themselves and must be
+able to explain every line.
+
+Working agreements for the AI assistant are kept in [`CLAUDE.md`](CLAUDE.md), and
+changes go through feature branches and pull requests, with pre-commit checks as
+quality gates.
+
+## License
+
+[MIT](LICENSE)

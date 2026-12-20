@@ -1,0 +1,101 @@
+# --- Secrets & real environment data (this repo is PUBLIC) ---------------
+# Real values live in the private repo that includes this one as a submodule.
+# Only *.example files are tracked.
+
+# OpenTofu / Terraform state and local working data
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+.terraform/
+.terraform.lock.hcl.bak
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Real variable files (keep terraform.tfvars.example)
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+
+# OpenStack / Kolla credentials and generated config
+clouds.yaml
+secure.yaml
+passwords.yml
+globals.yml
+!globals.yml.example
+admin-openrc*.sh
+*-openrc.sh
+
+# Proxmox automated-install answer file (contains root password hash, network config)
+answer.toml
+!answer.toml.example
+
+# Kubernetes credentials
+kubeconfig
+kubeconfig.*
+!kubeconfig.example
+*.kubeconfig
+.kube/
+
+# Ansible: real inventories, vault material, retry files
+# Ignore everything below inventory/ (at any depth), then re-include directories
+# (git cannot re-include a file whose parent directory is excluded) and the
+# placeholder/example files.
+ansible/inventory/**
+!ansible/inventory/**/
+!ansible/inventory/**/.gitkeep
+!ansible/inventory/**/*.example
+*.retry
+.vault_pass*
+vault-password*
+
+# Keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+*.age
+*.agekey
+keys.txt
+age-keys.txt
+age-key*.txt
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# --- Tooling -----------------------------------------------------------------
+# Python (uv)
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Ansible tooling caches
+.ansible/
+ansible/collections/ansible_collections/
+ansible/.cache/
+
+# pre-commit / linters
+.pre-commit-cache/
+.yamllint-cache/
+
+# Claude Code local settings (may contain machine-specific permissions)
+.claude/settings.local.json
+CLAUDE.local.md
+
+# --- Editors / OS -----------------------------------------------------------
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*~
+.DS_Store
+Thumbs.db

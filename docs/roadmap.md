@@ -1,0 +1,99 @@
+# Roadmap
+
+This roadmap tracks the build-out of the reference homelab, phase by phase.
+Each completed phase is tagged as a release.
+
+Status: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped
+
+## Architecture at a glance
+
+```
+Layer 3  Workloads        instances/networks in OpenStack  ← OpenTofu (openstack provider) + Ansible
+Layer 2  Private cloud    OpenStack (Kolla-Ansible, AIO)    ← Ansible
+Layer 1  Virtualization   Proxmox VMs and networks          ← OpenTofu (bpg/proxmox) + Ansible
+Layer 0  Hardware         single mini PC, Proxmox VE 9
+```
+
+## Ground rules
+
+- **No real data** in this repository – see [CONTRIBUTING.md](../CONTRIBUTING.md).
+  Real values live in a private companion repository that includes this one as a submodule.
+- **Show the *how*, not the *where*:** generic hardening is documented openly;
+  environment-specific details stay private.
+- This is a **reference lab**, separate from any production environment.
+  No credentials, keys or tokens are shared between them.
+
+---
+
+## Phase 0 – Foundation · `v0.1.0`
+- [x] Public repository created, commit e-mail privacy enabled
+- [ ] Tooling on the control node: git, uv, mise, pre-commit, gitleaks
+- [ ] `CLAUDE.md` with data rules and conventions
+- [ ] Base structure: folders, README (incl. "How this was built"), MIT license, `.gitignore`, `.editorconfig`
+- [ ] Roadmap in the repository (this file)
+- [ ] `CONTRIBUTING.md` (data rules, placeholder values) and `SECURITY.md` (scope: reference lab)
+- [ ] Pinned tool versions: `.mise.toml` (OpenTofu), `pyproject.toml` + `uv.lock` (ansible-core, ansible-lint), `ansible/requirements.yml`
+- [ ] Pre-commit hooks: gitleaks, yamllint, ansible-lint, `tofu fmt`, plus a local check against real-data patterns
+- [ ] CI (GitHub Actions) running the same checks on push and pull request
+- [ ] Decide secrets tooling (Ansible Vault vs. SOPS + age); ADR-0000 "Record architecture decisions", ADR-0002 "Two-repository model"
+- [ ] Branch protection on `main`, Conventional Commits, first pull request merged
+- [ ] GitHub issues and milestones (one milestone per phase)
+- [ ] Private companion repository wired up (submodule, encrypted secrets)
+
+## Phase 1 – Proxmox from scratch · `v0.2.0`
+- [ ] Docs: BIOS settings (VT-x, VT-d) and ISO installation with placeholder values
+- [ ] Optional: `answer.toml.example` for the Proxmox automated installer
+- [ ] Ansible skeleton: `ansible.cfg`, inventory example
+- [ ] Bootstrap playbook: automation user, SSH key, sudo
+- [ ] Role `proxmox_host`: package repositories (no-subscription, deb822), updates, base packages
+- [ ] Role `proxmox_host`: time/NTP, locale, SSH hardening
+- [ ] Role `proxmox_host`: nested virtualization, optional IOMMU
+- [ ] Role `proxmox_host`: Proxmox firewall, notifications, SMART monitoring
+- [ ] Role `proxmox_host`: least-privilege API user, role and token for OpenTofu
+- [ ] Idempotency proof (second run = no changes), optionally Molecule
+- [ ] ADR-0001 Proxmox, ADR-0003 OpenStack deployment method; runbook "Fresh install to ready host"
+
+## Phase 2 – OpenTofu: VMs as code · `v0.3.0`
+- [ ] Provider configuration `bpg/proxmox`, variables, `*.tfvars.example`
+- [ ] State strategy (ADR)
+- [ ] Cloud image and cloud-init template
+- [ ] Module `modules/vm` and a first test VM
+- [ ] Outputs for the Ansible inventory
+
+## Phase 3 – Networking · `v0.4.0`
+- [ ] Network plan with documentation IP ranges (diagram)
+- [ ] Internal bridges (lab network, OpenStack provider network)
+- [ ] Router/firewall VM (e.g. OPNsense)
+
+## Phase 4 – Ansible: baseline configuration · `v0.5.0`
+- [ ] Inventory generated from OpenTofu outputs
+- [ ] Role `base`: users, SSH, updates, firewall, time
+- [ ] Tests (Molecule, optional)
+
+## Phase 5 – OpenStack · `v0.6.0`
+- [ ] Resource check (RAM upgrade decision)
+- [ ] Verify supported guest OS and Kolla-Ansible release
+- [ ] All-in-one VM via OpenTofu (host CPU type, two NICs)
+- [ ] Kolla-Ansible: `globals.yml.example` public, real values and `passwords.yml` private
+- [ ] Deployment and smoke test (image, network, instance, floating IP)
+
+## Phase 6 – Workloads on OpenStack · `v0.7.0`
+- [ ] OpenTofu `openstack` provider: project, networks, security groups, instances
+- [ ] Ansible configuration of instances
+- [ ] Monitoring (Prometheus, Grafana, Node Exporter)
+- [ ] Optional: k3s
+
+## Phase 7 – Backup & recovery · `v0.8.0`
+- [ ] VM backups to an external target
+- [ ] Restore test and disaster-recovery runbook
+- [ ] Optional: CI runner outside the lab for scheduled runs
+
+## Phase 8 – Portfolio polish · `v1.0.0`
+- [ ] README: architecture diagram, quickstart, sanitized screenshots
+- [ ] Documentation site (MkDocs on GitHub Pages)
+- [ ] Renovate, badges, changelog
+
+## Ideas / backlog
+- Secure AI in operations: self-hosted LLM in an isolated lab network, access control, secrets handling for AI agents
+- Reusable AI-assistant configurations for IaC repositories (e.g. `CLAUDE.md` template, review skills)
+- Write-up: "Building a homelab with an AI pair programmer"
