@@ -1,0 +1,29 @@
+---
+# Dependabot version updates. Commit prefixes keep PR titles in Conventional
+# Commits format, so they pass the CI title check.
+# Not covered by Dependabot: .mise.toml and ansible/requirements.yml
+# (planned: Renovate in phase 8).
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      python-tooling:
+        patterns: ["*"]
