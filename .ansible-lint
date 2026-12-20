@@ -1,0 +1,7 @@
+---
+# ansible-lint configuration. The ansible-lint version comes from uv.lock.
+profile: production
+exclude_paths:
+  - .venv/
+  - .cache/
+  - ansible/collections/

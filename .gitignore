@@ -99,3 +99,6 @@ CLAUDE.local.md
 *~
 .DS_Store
 Thumbs.db
+
+# Private real-data patterns for scripts/check-real-data.sh (never commit)
+.real-data-patterns
