@@ -51,7 +51,9 @@ result out of version control.
 
 Versions are pinned so that the same tools run on a laptop and in CI.
 
-Prerequisite: [mise](https://mise.jdx.dev/).
+Prerequisite: [mise](https://mise.jdx.dev/), activated in your shell
+(`mise activate`, see the [docs](https://mise.jdx.dev/getting-started.html)), then run `mise trust` once in the repo.
+
 
 ```bash
 mise install    # OpenTofu, uv, gitleaks (.mise.toml)
