@@ -1,0 +1,5 @@
+# Standalone CLI tools, pinned. Python tooling is managed by uv (pyproject.toml).
+[tools]
+opentofu = "1.13.12"
+uv = "0.14.0"
+gitleaks = "8.30.1"
