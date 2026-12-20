@@ -31,9 +31,9 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] `CLAUDE.md` with data rules and conventions
 - [x] Base structure: folders, README (incl. "How this was built"), MIT license, `.gitignore`, `.editorconfig`
 - [x] Roadmap in the repository (this file)
-- [ ] `CONTRIBUTING.md` (data rules, placeholder values) and `SECURITY.md` (scope: reference lab)
+- [x] `CONTRIBUTING.md` (data rules, placeholder values) and `SECURITY.md` (scope: reference lab)
 - [x] Pinned tool versions: `.mise.toml` (OpenTofu), `pyproject.toml` + `uv.lock` (ansible-core, ansible-lint), `ansible/requirements.yml`
-- [ ] Pre-commit hooks: gitleaks, yamllint, ansible-lint, `tofu fmt`, plus a local check against real-data patterns
+- [x] Pre-commit hooks: gitleaks, yamllint, ansible-lint, `tofu fmt`, plus a local check against real-data patterns
 - [ ] CI (GitHub Actions) running the same checks on push and pull request
 - [ ] Decide secrets tooling (Ansible Vault vs. SOPS + age); ADR-0000 "Record architecture decisions", ADR-0002 "Two-repository model"
 - [ ] Branch protection on `main`, Conventional Commits, first pull request merged

@@ -1,0 +1,52 @@
+---
+# Pre-commit hooks. Linters run from the pinned tool versions (uv.lock, .mise.toml)
+# via `repo: local`, so every version has a single source of truth.
+minimum_pre_commit_version: "4.7.0"
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: mixed-line-ending
+        args: [--fix=lf]
+
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (secrets)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+
+      - id: real-data
+        name: real-data check (IPs, MACs, private patterns)
+        entry: scripts/check-real-data.sh
+        language: script
+        types: [text]
+        exclude: ^(uv\.lock|scripts/check-real-data\.sh)$
+
+      - id: yamllint
+        name: yamllint
+        entry: uv run --frozen yamllint --strict
+        language: system
+        types: [yaml]
+
+      - id: ansible-lint
+        name: ansible-lint
+        entry: uv run --frozen ansible-lint
+        language: system
+        files: ^ansible/
+        pass_filenames: false
+
+      - id: tofu-fmt
+        name: tofu fmt
+        entry: tofu fmt -check -diff -recursive tofu/
+        language: system
+        files: \.(tf|tofu)$
+        pass_filenames: false
