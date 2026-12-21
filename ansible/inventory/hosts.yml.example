@@ -1,0 +1,20 @@
+---
+# Example inventory for the reference lab. Placeholder values only
+# (documentation addresses from RFC 5737, domain lab.example).
+#
+# Usage:
+#   - Public clone: copy this file to hosts.yml (gitignored) and fill in your values.
+#   - Private companion repository: keep the real inventory there and point
+#     ANSIBLE_INVENTORY (or -i) at it. See ansible/README.md.
+
+all:
+  children:
+    # Proxmox VE hypervisors, configured by the proxmox_host role.
+    proxmox_hosts:
+      hosts:
+        pve01:
+          ansible_host: 192.0.2.10
+      vars:
+        # Automation user created by the bootstrap playbook.
+        # Before bootstrapping, connect as root instead: -e ansible_user=root
+        ansible_user: ansible

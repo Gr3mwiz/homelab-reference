@@ -48,7 +48,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 ## Phase 1 – Proxmox from scratch · `v0.2.0`
 - [ ] Docs: BIOS settings (VT-x, VT-d) and ISO installation with placeholder values
 - [ ] Optional: `answer.toml.example` for the Proxmox automated installer
-- [ ] Ansible skeleton: `ansible.cfg`, inventory example
+- [x] Ansible skeleton: `ansible.cfg`, inventory example
 - [ ] Bootstrap playbook: automation user, SSH key, sudo
 - [ ] Role `proxmox_host`: package repositories (no-subscription, deb822), updates, base packages
 - [ ] Role `proxmox_host`: time/NTP, locale, SSH hardening
