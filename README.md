@@ -15,8 +15,10 @@ explainable.
 
 ## Status
 
-Early work in progress (Phase 0: repository foundations). Nothing is deployable yet.
-See the [roadmap](docs/roadmap.md) for the phases and what is done so far.
+Phase 0 (foundation: repository rules, quality gates, secrets tooling) is complete and
+released as `v0.1.0`. Next up: Phase 1 – Proxmox from scratch. Nothing is deployable yet.
+See the [roadmap](docs/roadmap.md) for the phases, and the
+[milestones](https://github.com/Gr3mwiz/homelab-reference/milestones) for open work.
 
 ## Repository layout
 

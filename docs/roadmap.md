@@ -30,7 +30,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 
 ---
 
-## Phase 0 – Foundation · `v0.1.0`
+## Phase 0 – Foundation · `v0.1.0` · released
 - [x] Public repository created, commit e-mail privacy enabled
 - [x] Tooling on the control node: git, uv, mise, pre-commit, gitleaks
 - [x] `CLAUDE.md` with data rules and conventions
@@ -42,8 +42,8 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] CI (GitHub Actions) running the same checks on push and pull request
 - [x] Secrets tooling decided (SOPS + age, ADR-0004); ADR-0000 "Record architecture decisions", ADR-0002 "Two-repository model"
 - [x] Branch protection on `main`, Conventional Commits, first pull request merged
-- [ ] GitHub issues and milestones (one milestone per phase)
-- [ ] Private companion repository wired up (submodule, encrypted secrets)
+- [x] GitHub issues and milestones (one milestone per phase)
+- [x] Private companion repository wired up (submodule, encrypted secrets)
 
 ## Phase 1 – Proxmox from scratch · `v0.2.0`
 - [ ] Docs: BIOS settings (VT-x, VT-d) and ISO installation with placeholder values
