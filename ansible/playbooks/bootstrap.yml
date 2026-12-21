@@ -1,0 +1,110 @@
+---
+# Bootstrap: create the automation user that every later playbook uses.
+#
+# Runs once per host, as root over SSH (key or password with -k). Afterwards
+# Ansible connects as the automation user with key-based login and sudo.
+# Safe to re-run: a second run reports no changes.
+#
+#   uv run ansible-playbook playbooks/bootstrap.yml
+#
+# Required variables (real values in the private inventory, see
+# inventory/group_vars/all.yml.example):
+#   bootstrap_user             name of the automation user (must match ansible_user)
+#   bootstrap_authorized_keys  list of SSH public keys allowed to log in as that user
+
+- name: Prepare package repositories on Proxmox VE hosts
+  hosts: proxmox_hosts
+  gather_facts: false
+  vars:
+    ansible_user: root
+  tasks:
+    - name: Configure repositories (proxmox_host role)
+      ansible.builtin.include_role:
+        name: proxmox_host
+        tasks_from: repositories
+
+- name: Create the automation user
+  hosts: all
+  gather_facts: false
+  vars:
+    ansible_user: root
+  tasks:
+    - name: Check the bootstrap variables
+      ansible.builtin.assert:
+        that:
+          - bootstrap_user is defined
+          - bootstrap_user | length > 0
+          - bootstrap_user != 'root'
+          - bootstrap_authorized_keys is defined
+          - bootstrap_authorized_keys | length > 0
+        fail_msg: >-
+          Set bootstrap_user and at least one entry in bootstrap_authorized_keys
+          in the inventory; without a key the new user could never log in.
+        quiet: true
+
+    - name: Install sudo
+      ansible.builtin.apt:
+        name: sudo
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create the automation user
+      ansible.builtin.user:
+        name: "{{ bootstrap_user }}"
+        comment: Ansible automation
+        shell: /bin/bash
+        create_home: true
+        # No password: the account is reachable by SSH key only.
+        password: "!"
+        update_password: on_create
+      register: _bootstrap_user_account
+
+    - name: Create the SSH directory
+      ansible.builtin.file:
+        path: "{{ _bootstrap_user_account.home }}/.ssh"
+        state: directory
+        owner: "{{ bootstrap_user }}"
+        group: "{{ bootstrap_user }}"
+        mode: "0700"
+
+    # The file is replaced as a whole, so only the keys listed in the
+    # inventory can log in. Keys added by hand are removed on the next run.
+    - name: Install the authorized SSH keys
+      ansible.builtin.copy:
+        content: "{{ bootstrap_authorized_keys | join('\n') }}\n"
+        dest: "{{ _bootstrap_user_account.home }}/.ssh/authorized_keys"
+        owner: "{{ bootstrap_user }}"
+        group: "{{ bootstrap_user }}"
+        mode: "0600"
+
+    # Passwordless sudo: the account has no password to type, and access is
+    # already limited to the SSH keys above.
+    - name: Allow the automation user to use sudo
+      ansible.builtin.copy:
+        content: |
+          # Managed by Ansible (playbooks/bootstrap.yml)
+          {{ bootstrap_user }} ALL=(ALL:ALL) NOPASSWD: ALL
+        dest: "/etc/sudoers.d/{{ bootstrap_user }}"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: /usr/sbin/visudo -cf %s
+
+- name: Verify access as the automation user
+  hosts: all
+  gather_facts: false
+  vars:
+    ansible_user: "{{ bootstrap_user }}"
+  tasks:
+    - name: Run a command with sudo
+      ansible.builtin.command:
+        cmd: id -un
+      become: true
+      register: _bootstrap_whoami
+      changed_when: false
+
+    - name: Check that sudo leads to root
+      ansible.builtin.assert:
+        that: _bootstrap_whoami.stdout == 'root'
+        quiet: true

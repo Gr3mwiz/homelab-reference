@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# Ceph {{ proxmox_host_ceph_release }} no-subscription repository.
+Types: deb
+URIs: http://download.proxmox.com/debian/ceph-{{ proxmox_host_ceph_release }}
+Suites: {{ proxmox_host_debian_suite }}
+Components: no-subscription
+Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg

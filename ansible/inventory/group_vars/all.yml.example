@@ -1,0 +1,12 @@
+---
+# Example group variables for all hosts. Placeholder values only.
+# Copy next to your real inventory as group_vars/all.yml.
+
+# Automation user created by playbooks/bootstrap.yml.
+# Must match ansible_user in the inventory.
+bootstrap_user: ansible
+
+# SSH public keys allowed to log in as the automation user (one per device).
+# Public keys only; the private key never leaves the control node.
+bootstrap_authorized_keys:
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExamp admin@lab.example"
