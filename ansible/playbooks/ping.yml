@@ -1,0 +1,12 @@
+---
+# Smoke test: every host in the inventory is reachable over SSH and has a
+# usable Python interpreter. Changes nothing on the targets.
+#
+#   uv run ansible-playbook playbooks/ping.yml
+
+- name: Check connectivity
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Ping hosts
+      ansible.builtin.ping:
