@@ -1,0 +1,6 @@
+---
+# Entry point of the proxmox_host role. Further task files (updates, time,
+# SSH hardening, nested virtualization, ...) are added in later steps.
+
+- name: Configure package repositories
+  ansible.builtin.import_tasks: repositories.yml

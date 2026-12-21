@@ -1,0 +1,8 @@
+---
+# Debian release Proxmox VE is based on (Proxmox VE 9 = Debian 13 "trixie").
+proxmox_host_debian_suite: trixie
+
+# Ceph release for the Ceph no-subscription repository, e.g. "squid" or "tentacle".
+# Empty = no Ceph repository is configured. The lab does not run Ceph, so the
+# enterprise Ceph repository is only disabled.
+proxmox_host_ceph_release: ""

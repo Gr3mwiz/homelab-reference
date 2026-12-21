@@ -8,9 +8,14 @@ ansible/
 ├── ansible.cfg              # repository-wide settings (paths, SSH, output)
 ├── requirements.yml         # pinned collections
 ├── inventory/
-│   └── hosts.yml.example    # placeholder inventory (real inventory is never committed)
-├── playbooks/               # entry points, e.g. ping.yml
-├── roles/                   # roles, e.g. proxmox_host (Phase 1)
+│   ├── hosts.yml.example    # placeholder inventory (real inventory is never committed)
+│   └── group_vars/
+│       └── all.yml.example  # placeholder variables (automation user, SSH keys)
+├── playbooks/
+│   ├── ping.yml             # connectivity check, changes nothing
+│   └── bootstrap.yml        # one-time setup of the automation user
+├── roles/
+│   └── proxmox_host/        # Proxmox VE host configuration
 └── collections/             # installed collections (gitignored)
 ```
 
@@ -78,3 +83,37 @@ uv run ansible-playbook playbooks/ping.yml
 `ping.yml` changes nothing; it only checks SSH access and the Python interpreter on
 every host. Until the bootstrap playbook has created the automation user, add
 `-e ansible_user=root`.
+
+## Bootstrap
+
+A fresh host only has `root`. `bootstrap.yml` connects as root once and creates the
+automation user that all later playbooks use:
+
+1. **Package repositories** (Proxmox VE hosts only, via the `proxmox_host` role):
+   adds the `pve-no-subscription` repository and disables the enterprise
+   repositories with `Enabled: false`. Without a subscription they return
+   `401 Unauthorized`, and `apt` cannot install anything.
+2. **Automation user**: installs `sudo`, creates the user (no password, SSH key login
+   only), writes `authorized_keys` from the inventory (the file is replaced as a
+   whole, so only listed keys can log in) and adds a validated sudoers drop-in.
+3. **Verification**: logs in again as the new user and checks that `sudo` leads to
+   root.
+
+Set the variables next to your inventory (see `inventory/group_vars/all.yml.example`):
+`bootstrap_user` (must match `ansible_user`) and `bootstrap_authorized_keys`. The
+playbook stops before changing anything if no key is set.
+
+```sh
+cd ansible
+uv run ansible-playbook playbooks/bootstrap.yml        # root login by SSH key
+uv run ansible-playbook playbooks/bootstrap.yml -k     # root login by password (needs sshpass)
+```
+
+A second run reports no changes. From then on, playbooks run without
+`-e ansible_user=root`. Root login over SSH stays possible for now; it is restricted
+to keys later by the SSH hardening in the `proxmox_host` role.
+
+Repository notes: only deb822 `.sources` files are handled, as written by the
+Proxmox VE 9 installer. If you already added a no-subscription repository under a
+different file name, remove it to avoid duplicate sources. A Ceph no-subscription
+repository is added only if `proxmox_host_ceph_release` is set (e.g. `squid`).
