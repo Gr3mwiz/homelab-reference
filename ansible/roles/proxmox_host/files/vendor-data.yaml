@@ -1,0 +1,14 @@
+#cloud-config
+# Managed by Ansible (role proxmox_host)
+#
+# Cloud-init runs this on the first boot of a VM, in addition to the user,
+# SSH key and network settings that Proxmox VE generates for each VM.
+# Changes only affect VMs created afterwards.
+
+# The guest agent reports the IP addresses of the VM to Proxmox VE and allows
+# a clean shutdown. Debian cloud images do not contain it.
+package_update: true
+packages:
+  - qemu-guest-agent
+runcmd:
+  - [systemctl, start, qemu-guest-agent]

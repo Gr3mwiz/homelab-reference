@@ -8,6 +8,11 @@ variable "proxmox_endpoint" {
   }
 }
 
+variable "proxmox_node" {
+  description = "Name of the Proxmox VE node, as shown in the web UI, e.g. pve01."
+  type        = string
+}
+
 # The next two have no default on purpose: without them OpenTofu stops, instead
 # of creating a state in the wrong place. scripts/tofu-lab.sh sets both.
 variable "state_path" {

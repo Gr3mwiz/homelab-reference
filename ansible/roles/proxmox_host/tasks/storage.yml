@@ -1,0 +1,41 @@
+---
+# Storage for VMs created by OpenTofu: allow cloud images and cloud-init files,
+# and provide the cloud-init file every VM uses.
+#
+# The API cannot upload cloud-init files (snippets). If OpenTofu did it, it
+# would need SSH access to the host, so Ansible does it.
+
+- name: Read the storage configuration
+  ansible.builtin.command:
+    argv: [pvesh, get, "/storage/{{ proxmox_host_image_storage }}", --output-format, json]
+  register: _proxmox_host_storage
+  changed_when: false
+  check_mode: false
+
+# Only adds what is missing; content types that are already allowed stay.
+- name: Allow cloud images and snippets on the storage
+  ansible.builtin.command:
+    argv: [pvesm, set, "{{ proxmox_host_image_storage }}", --content, "{{ (_proxmox_host_storage_content + _proxmox_host_storage_missing) | join(',') }}"]
+  vars:
+    _proxmox_host_storage_content: "{{ (_proxmox_host_storage.stdout | from_json).content | split(',') }}"
+    _proxmox_host_storage_missing: "{{ ['import', 'snippets'] | difference(_proxmox_host_storage_content) }}"
+  when: _proxmox_host_storage_missing | length > 0
+  changed_when: true
+
+- name: Create the directory for snippets
+  ansible.builtin.file:
+    path: "{{ (_proxmox_host_storage.stdout | from_json).path }}/snippets"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the cloud-init file for all VMs
+  ansible.builtin.copy:
+    src: vendor-data.yaml
+    dest: "{{ (_proxmox_host_storage.stdout | from_json).path }}/snippets/vendor-data.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  # In check mode the directory does not exist yet on a fresh host.
+  when: not ansible_check_mode or 'snippets' in (_proxmox_host_storage.stdout | from_json).content
