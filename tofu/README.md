@@ -2,17 +2,17 @@
 
 ```
 environments/lab/   the lab: provider configuration and everything that is created
-modules/            reusable modules (follow in phase 2)
+modules/vm/         one Linux VM from a cloud image, set up by cloud-init
 ```
 
-OpenTofu is started in an environment, never in a module. At the moment `lab` reads
-the version of Proxmox VE as a connection check and downloads the cloud image for the VMs.
+OpenTofu is started in an environment, never in a module. `lab` reads the version of
+Proxmox VE as a connection check, downloads the cloud image and creates the VMs.
 
 ## What it needs
 
 | What | Where it comes from |
 |---|---|
-| Address of the API and name of the node | `*.tfvars` file in the private repository, see `environments/lab/terraform.tfvars.example` |
+| Address of the API, name of the node, SSH public keys, list of VMs | `*.tfvars` file in the private repository, see `environments/lab/terraform.tfvars.example` |
 | API token | environment variable `PROXMOX_VE_API_TOKEN`, from `secrets/proxmox-api-token.sops.yaml`. Created by the `proxmox_host` role, see [`ansible/README.md`](../ansible/README.md#api-access-for-opentofu) |
 | CA certificate of the host | file in the private repository, found through `SSL_CERT_DIR` |
 | State | `tofu/state/lab.tfstate` in the private repository, encrypted, see [ADR-0005](../docs/adr/0005-encrypted-state-in-the-private-repository.md) |
@@ -62,6 +62,34 @@ only reads. `apply` shows the plan and asks before it changes anything.
 
 **After every `apply`, commit and push the state**, and run `git pull` before you start.
 The state changes with every `apply`, even if nothing changed on the host.
+
+## VMs
+
+VMs are entries in the variable `vms` in the private `tofu/lab.tfvars`. Only the address needs
+a decision, everything else has a default:
+
+```hcl
+vms = {
+  test01 = {
+    ipv4_address = "192.0.2.50/24"
+    ipv4_gateway = "192.0.2.1"
+  }
+}
+```
+
+After `apply`, the output `vm_addresses` shows the address the guest agent reported from
+inside the VM. Log in with `ssh ansible@<address>`; there is no password.
+
+- **First boot** takes a few minutes, because the VM installs the guest agent and updates.
+  `apply` waits for the agent, at most five minutes.
+- **Changing** cores or memory restarts the VM. Disks can grow but not shrink.
+- **Deleting:** remove the entry and run `apply`. The disk of the VM is deleted with it.
+  `tofu destroy` deletes everything in this environment, including the cloud image.
+- **User, SSH keys and address** are applied by cloud-init when the VM is created. Do not rely
+  on changing them later; Ansible is responsible for a running VM.
+
+Always read the plan before confirming. `must be replaced` means that the VM is deleted and
+created again, without its data.
 
 ## Cloud image
 

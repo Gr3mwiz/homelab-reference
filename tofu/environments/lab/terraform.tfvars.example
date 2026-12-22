@@ -3,3 +3,19 @@
 
 proxmox_endpoint = "https://192.0.2.10:8006/"
 proxmox_node     = "pve01"
+
+ssh_public_keys = [
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExamp admin@lab.example",
+]
+
+vms = {
+  test01 = {
+    ipv4_address = "192.0.2.50/24"
+    ipv4_gateway = "192.0.2.1"
+  }
+  # Everything else has a default, see variables.tf.
+  test02 = {
+    cores     = 4
+    memory_mb = 4096
+  }
+}
