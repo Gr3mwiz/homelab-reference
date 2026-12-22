@@ -65,9 +65,9 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] Outputs for the Ansible inventory
 
 ## Phase 3 – Networking · `v0.4.0`
-- [ ] Network plan with documentation IP ranges (diagram)
+- [x] [Network plan](network.md) with documentation IP ranges (diagram), [ADR-0006](adr/0006-router-vm-with-debian-and-nftables.md)
 - [ ] Internal bridges (lab network, OpenStack provider network)
-- [ ] Router/firewall VM (e.g. OPNsense)
+- [ ] Router/firewall VM (Debian and nftables)
 
 ## Phase 4 – Ansible: baseline configuration · `v0.5.0`
 - [ ] Inventory generated from OpenTofu outputs

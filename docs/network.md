@@ -1,0 +1,114 @@
+# Network plan
+
+All lab VMs live in their own network behind a router VM. They reach the internet, but not
+the network the Proxmox VE host is connected to. The reasons for this design are in
+[ADR-0006](adr/0006-router-vm-with-debian-and-nftables.md).
+
+> **Status: plan.** Nothing described here exists yet. The bridges, the router VM and its
+> rules follow in Phase 3, see the [roadmap](roadmap.md).
+
+All addresses are documentation ranges (RFC 5737). Real ones are in the private repository.
+
+## Overview
+
+```mermaid
+flowchart TB
+    internet(["Internet"])
+    gateway["Upstream router"]
+    control["Control node"]
+    pve["pve01<br/>Proxmox VE host"]
+    up[["Upstream network · vmbr0<br/>192.0.2.0/24"]]
+    rt["rt01<br/>router VM"]
+    lab[["Lab network · vmbr1<br/>198.51.100.0/24"]]
+    prov[["Provider network · vmbr2<br/>203.0.113.0/24"]]
+    vms["Lab VMs"]
+    aio["os-aio01<br/>OpenStack"]
+
+    internet --- gateway
+    gateway -- "192.0.2.1" --- up
+    control --- up
+    pve -- "192.0.2.10" --- up
+    up -- "192.0.2.2" --- rt
+    rt -- "198.51.100.1" --- lab
+    rt -. "203.0.113.1" .- prov
+    lab --- vms
+    lab -.- aio
+    prov -.- aio
+```
+
+Boxes with double sides are networks. Dashed lines are added in Phase 5.
+
+## Networks
+
+| Network | Bridge | Subnet | Address of `rt01` | Purpose |
+|---|---|---|---|---|
+| Upstream | `vmbr0` | `192.0.2.0/24` | `192.0.2.2` | Existing network with the host and the way to the internet |
+| Lab | `vmbr1` | `198.51.100.0/24` | `198.51.100.1` | All lab VMs, including the management side of OpenStack |
+| OpenStack provider | `vmbr2` | `203.0.113.0/24` | `203.0.113.1` (Phase 5) | Floating IPs of OpenStack instances |
+
+- **A bridge is a virtual switch inside the host.** `vmbr0` is connected to the network card.
+  `vmbr1` and `vmbr2` have no physical port, so traffic can only leave them through `rt01`.
+- **The host gets no address on `vmbr1` and `vmbr2`**, not even the IPv6 link-local address
+  Linux normally assigns by itself. Otherwise lab VMs could reach the host directly, past
+  the router.
+- **Only `rt01` is connected to `vmbr0`.** Any other VM there would bypass the separation.
+- **`rt01` keeps its upstream address permanently.** It must be outside the DHCP range of the
+  upstream router, or reserved there.
+- **Lab VMs get static addresses** from cloud-init, with `rt01` as gateway and DNS server.
+  There is no DHCP server.
+- **IPv4 only.** `rt01` does not forward IPv6.
+
+## Traffic rules
+
+Everything is denied unless a row allows it. Replies to allowed connections always pass.
+
+| From | To | Allowed |
+|---|---|---|
+| Lab | Internet | Yes, with NAT behind the upstream address of `rt01` |
+| Lab | Upstream and all other private networks | **No** |
+| Lab | `rt01` | DNS and ping |
+| Upstream | `rt01` | SSH and ping |
+| Upstream | Lab | No direct access, see below |
+| `rt01` | Lab, upstream, internet | Yes: jump host, DNS forwarding, updates |
+
+- **Order matters.** To the router, the upstream network is just another destination on the
+  way to the internet. The rule that blocks private networks must come before the rule that
+  allows the internet.
+- **NAT is not the protection.** It only makes replies find their way back, because the
+  upstream router does not know the lab network. The separation comes from the filter rules.
+- The rules for the provider network are decided in Phase 5.
+
+## Access from the control node
+
+SSH and Ansible use `rt01` as a jump host:
+
+```
+Host rt01
+    HostName 192.0.2.2
+    User ansible
+
+Host 198.51.100.*
+    User ansible
+    ProxyJump rt01
+```
+
+The control node connects to `rt01`, and `rt01` opens the connection to the lab VM. The
+session to the VM is encrypted end to end inside it, and the private key stays on the control
+node. Agent forwarding is not needed.
+
+Nothing has to change on the upstream router, and no rule from upstream to the lab is needed:
+from the VM's point of view, the connection comes from `rt01`. Web interfaces can be reached
+the same way with an SSH tunnel (`ssh -L`).
+
+## How the separation will be checked
+
+A rule set is only proven if the forbidden paths are tested too. From a test VM in the lab:
+
+| Test | Expected |
+|---|---|
+| Resolve a name, open an internet page | works |
+| Ping `rt01` | works |
+| SSH to `rt01` | blocked |
+| Web interface of the Proxmox VE host | blocked |
+| Web interface of the upstream router | blocked |
+| Any other device in the upstream network | blocked |
