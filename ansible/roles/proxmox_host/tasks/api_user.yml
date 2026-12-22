@@ -1,0 +1,212 @@
+---
+# API access for OpenTofu: a dedicated user with a custom role and an API token.
+#
+# The user has no password, so the token is the only way to log in as this user.
+# The role holds only the privileges OpenTofu needs and is granted on a few
+# paths instead of on "/" (reasons: ansible/README.md, section "API access").
+#
+# Proxmox VE shows the token secret only once, when the token is created. It is
+# therefore encrypted with SOPS on the control node right away and never written
+# to disk in plain text.
+
+- name: Check that a file for the encrypted token is set
+  ansible.builtin.assert:
+    that: proxmox_host_api_token_file is match('.+\.sops\.yaml$')
+    fail_msg: Set proxmox_host_api_token_file in the inventory to a path ending in .sops.yaml.
+    quiet: true
+
+# --- Role --------------------------------------------------------------------
+
+- name: Read the existing roles
+  ansible.builtin.command:
+    cmd: pveum role list --output-format json
+  register: _proxmox_host_api_roles
+  changed_when: false
+  check_mode: false
+
+- name: Create the role
+  ansible.builtin.command:
+    argv: [pveum, role, add, "{{ proxmox_host_api_role }}", --privs, "{{ proxmox_host_api_privileges | join(',') }}"]
+  when: proxmox_host_api_role not in (_proxmox_host_api_roles.stdout | from_json | map(attribute='roleid'))
+  changed_when: true
+
+# Replaces the whole list, so privileges added by hand are removed again.
+- name: Correct the privileges of the role
+  ansible.builtin.command:
+    argv: [pveum, role, modify, "{{ proxmox_host_api_role }}", --privs, "{{ proxmox_host_api_privileges | join(',') }}"]
+  vars:
+    _proxmox_host_api_role_found: >-
+      {{ _proxmox_host_api_roles.stdout | from_json | selectattr('roleid', 'equalto', proxmox_host_api_role) }}
+  when:
+    - _proxmox_host_api_role_found | length > 0
+    - _proxmox_host_api_role_found[0].privs | split(',') | sort != proxmox_host_api_privileges | sort
+  changed_when: true
+
+# --- User --------------------------------------------------------------------
+
+- name: Read the existing users
+  ansible.builtin.command:
+    cmd: pveum user list --output-format json
+  register: _proxmox_host_api_users
+  changed_when: false
+  check_mode: false
+
+- name: Create the user without a password
+  ansible.builtin.command:
+    argv: [pveum, user, add, "{{ proxmox_host_api_user }}", --comment, "OpenTofu (managed by Ansible)"]
+  when: proxmox_host_api_user not in (_proxmox_host_api_users.stdout | from_json | map(attribute='userid'))
+  changed_when: true
+
+# --- Permissions: which role applies on which path ---------------------------
+
+- name: Read the existing permissions
+  ansible.builtin.command:
+    cmd: pveum acl list --output-format json
+  register: _proxmox_host_api_acl
+  changed_when: false
+  check_mode: false
+
+- name: Grant the role on the paths OpenTofu works with
+  ansible.builtin.command:
+    argv: [pveum, acl, modify, "{{ item }}", --users, "{{ proxmox_host_api_user }}", --roles, "{{ proxmox_host_api_role }}"]
+  loop: "{{ proxmox_host_api_paths }}"
+  when: >-
+    _proxmox_host_api_acl.stdout | from_json
+    | selectattr('ugid', 'equalto', proxmox_host_api_user)
+    | selectattr('roleid', 'equalto', proxmox_host_api_role)
+    | selectattr('path', 'equalto', item) | length == 0
+  changed_when: true
+
+- name: Revoke all other permissions of the user
+  ansible.builtin.command:
+    argv: [pveum, acl, delete, "{{ item.path }}", --users, "{{ proxmox_host_api_user }}", --roles, "{{ item.roleid }}"]
+  loop: "{{ _proxmox_host_api_acl.stdout | from_json | selectattr('ugid', 'equalto', proxmox_host_api_user) }}"
+  loop_control:
+    label: "{{ item.roleid }} on {{ item.path }}"
+  when: item.roleid != proxmox_host_api_role or item.path not in proxmox_host_api_paths
+  changed_when: true
+
+# --- Token -------------------------------------------------------------------
+
+# Fails in check mode on the very first run, when the user does not exist yet.
+- name: Read the existing tokens of the user
+  ansible.builtin.command:
+    argv: [pveum, user, token, list, "{{ proxmox_host_api_user }}", --output-format, json]
+  register: _proxmox_host_api_tokens
+  changed_when: false
+  failed_when: _proxmox_host_api_tokens.rc != 0 and not ansible_check_mode
+  check_mode: false
+
+- name: Look for the encrypted token on the control node
+  ansible.builtin.stat:
+    path: "{{ proxmox_host_api_token_file }}"
+  delegate_to: localhost
+  become: false
+  register: _proxmox_host_api_token_file
+
+- name: Compare the token on the host with the encrypted file
+  ansible.builtin.set_fact:
+    _proxmox_host_api_token_exists: >-
+      {{ _proxmox_host_api_tokens.rc == 0 and
+         proxmox_host_api_token_name in (_proxmox_host_api_tokens.stdout | from_json | map(attribute='tokenid')) }}
+
+- name: Stop if the token exists but its secret is not stored
+  ansible.builtin.assert:
+    that: >-
+      not _proxmox_host_api_token_exists
+      or _proxmox_host_api_token_file.stat.exists
+      or proxmox_host_api_token_rotate | bool
+    fail_msg: >-
+      The token exists on the host, but {{ proxmox_host_api_token_file }} does not.
+      The secret cannot be read again. Create a new one with
+      -e proxmox_host_api_token_rotate=true.
+    quiet: true
+
+- name: Create the token and store its secret
+  when:
+    - not _proxmox_host_api_token_exists or proxmox_host_api_token_rotate | bool
+    - not ansible_check_mode
+  block:
+    - name: Delete the old token
+      ansible.builtin.command:
+        argv: [pveum, user, token, delete, "{{ proxmox_host_api_user }}", "{{ proxmox_host_api_token_name }}"]
+      when: _proxmox_host_api_token_exists
+      changed_when: true
+
+    # privsep=0: the token has the same permissions as its user. The user exists
+    # only for this token, so a second set of permissions would add nothing.
+    - name: Create the token
+      ansible.builtin.command:
+        argv:
+          - pveum
+          - user
+          - token
+          - add
+          - "{{ proxmox_host_api_user }}"
+          - "{{ proxmox_host_api_token_name }}"
+          - --privsep=0
+          - --output-format=json
+      register: _proxmox_host_api_token
+      changed_when: true
+      no_log: true
+
+    # SOPS takes the recipients from the .sops.yaml next to or above the file.
+    # The key is the environment variable the OpenTofu provider reads.
+    # No no_log needed: the module hides the content, but still shows errors.
+    - name: Encrypt the token on the control node
+      community.sops.sops_encrypt:
+        path: "{{ proxmox_host_api_token_file }}"
+        content_yaml:
+          PROXMOX_VE_API_TOKEN: >-
+            {{ (_proxmox_host_api_token.stdout | from_json)['full-tokenid'] }}={{ (_proxmox_host_api_token.stdout | from_json).value }}
+        force: true
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+
+  rescue:
+    # Without its secret the token is useless, so do not leave it behind.
+    - name: Delete the token again
+      ansible.builtin.command:
+        argv: [pveum, user, token, delete, "{{ proxmox_host_api_user }}", "{{ proxmox_host_api_token_name }}"]
+      changed_when: true
+      failed_when: false
+
+    - name: Stop because the token could not be created or stored
+      ansible.builtin.fail:
+        msg: >-
+          Creating or encrypting the token failed, see the error above. No token is
+          left on the host. Check that sops is in the PATH and that a .sops.yaml
+          covers {{ proxmox_host_api_token_file }}, then run again.
+
+# The token is passed via stdin, so it does not show up in the process list.
+- name: Log in to the API with the new token
+  ansible.builtin.command:
+    argv:
+      - curl
+      - --silent
+      - --show-error
+      - --fail
+      - --output
+      - /dev/null
+      - --cacert
+      - /etc/pve/pve-root-ca.pem
+      - --header
+      - "@-"
+      - https://localhost:8006/api2/json/version
+    stdin: >-
+      Authorization: PVEAPIToken={{ (_proxmox_host_api_token.stdout | from_json)['full-tokenid'] }}={{ (_proxmox_host_api_token.stdout | from_json).value }}
+  when: _proxmox_host_api_token.stdout is defined
+  register: _proxmox_host_api_login
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+# Separate task, because no_log above would hide the reason. curl does not
+# print the token.
+- name: Check that the login worked
+  ansible.builtin.assert:
+    that: _proxmox_host_api_login.rc == 0
+    fail_msg: "The token is stored, but the API login failed: {{ _proxmox_host_api_login.stderr | default('') }}"
+    quiet: true
+  when: _proxmox_host_api_login.rc is defined

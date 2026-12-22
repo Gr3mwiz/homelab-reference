@@ -140,6 +140,7 @@ uv run ansible-playbook playbooks/site.yml
 | `virtualization` | nested virtualization; IOMMU only if `proxmox_host_iommu_enabled` is set |
 | `smart` | drive health monitoring (smartd) |
 | `firewall` | Proxmox VE firewall, see below |
+| `api_user` | user, role and token for OpenTofu, see [API access](#api-access-for-opentofu) |
 
 Use `--tags` or `--skip-tags` to run only a part, e.g. `--skip-tags updates` to change
 the configuration without installing updates.
@@ -167,3 +168,54 @@ inventory. The role refuses to start if the control node is outside these networ
 While activating new rules, a timer on the host restores the previous configuration
 after three minutes unless a new SSH login and the web UI port work. Changes made in
 the web UI under Datacenter → Firewall are overwritten by the next run.
+
+## API access for OpenTofu
+
+OpenTofu talks to the Proxmox VE API with its own user (`opentofu@pve`), a custom role
+and an API token. The user has no password; the token is the only way in. It has the
+same permissions as the user (`privsep=0`), because the user exists for this token only.
+
+Run this part from the private repository, with `sops` in the `PATH` and
+`proxmox_host_api_token_file` set in the inventory:
+
+```sh
+uv run --project public ansible-playbook public/ansible/playbooks/site.yml --tags api_user
+```
+
+**Secret.** Proxmox VE shows the token secret only once. The role encrypts it with SOPS on
+the control node straight away (see [ADR-0004](../docs/adr/0004-secrets-management-with-sops-and-age.md))
+and then logs in with it once. If encryption fails, the token is deleted again. The file
+holds one key, `PROXMOX_VE_API_TOKEN`, the variable the `bpg/proxmox` provider reads:
+
+```sh
+sops exec-env secrets/proxmox-api-token.sops.yaml 'tofu plan'
+```
+
+**Rotation.** The token has no expiry date. To replace it, for example after a suspected
+leak, run the command above with `-e proxmox_host_api_token_rotate=true` and commit the
+changed file. The old token stops working immediately.
+
+**Paths.** The role is granted on `/vms`, `/nodes`, the host's bridges
+(`/sdn/zones/localnetwork`) and the two default storages, not on `/`. Permissions the user
+has beyond `proxmox_host_api_paths` are revoked on the next run.
+
+| Privilege | Needed to |
+|---|---|
+| `VM.Allocate` | create and delete VMs |
+| `VM.Audit` | read VM configuration and state |
+| `VM.Clone` | create VMs from a template |
+| `VM.Config.CDROM`, `.CPU`, `.Cloudinit`, `.Disk`, `.HWType`, `.Memory`, `.Network`, `.Options` | set the matching part of the VM configuration |
+| `VM.GuestAgent.Audit` | read a VM's IP addresses from its guest agent |
+| `VM.PowerMgmt` | start and stop VMs |
+| `Datastore.Audit` | list storages and their content |
+| `Datastore.AllocateSpace` | create VM disks |
+| `Datastore.AllocateTemplate` | add cloud images and ISOs |
+| `Datastore.Allocate` | delete them again (`tofu destroy`) |
+| `Sys.AccessNetwork` | let the host download an image from a URL |
+| `Sys.Audit` | read node status |
+| `SDN.Use` | connect VMs to bridges |
+
+Left out on purpose: `Permissions.Modify` and `User.Modify` (could grant itself more
+rights), `Sys.Modify` (host and network configuration), `Sys.Console` (shell on the host)
+and `VM.GuestAgent.Unrestricted` (run commands inside VMs). If OpenTofu reports a missing
+privilege later, add it to `proxmox_host_api_privileges` with a reason in this table.
