@@ -1,0 +1,228 @@
+---
+# Internal bridges: virtual switches without a network card, for VMs only.
+#
+# The role adds missing bridges and never changes or removes existing ones.
+# Proxmox VE writes /etc/network/interfaces itself, so the bridges also appear
+# in the web UI.
+#
+# Applying the change reloads the network of the host. Two safeguards:
+#   1. Before: stop if the pending configuration changes anything but the new
+#      bridges.
+#   2. After: a timer on the host restores the previous configuration unless a
+#      new login succeeds.
+# Last resort is the local console: copy
+# /usr/local/etc/interfaces.previous to /etc/network/interfaces, "ifreload -a".
+
+- name: Check the names of the internal bridges
+  ansible.builtin.assert:
+    that: item.name is match('^vmbr[0-9]{1,4}$')
+    fail_msg: "{{ item.name }} is not a valid bridge name, use vmbr0 to vmbr9999."
+    quiet: true
+  loop: "{{ proxmox_host_internal_bridges }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Look for network changes that are not applied yet
+  ansible.builtin.stat:
+    path: /etc/network/interfaces.new
+  register: _proxmox_host_network_pending
+
+- name: Stop if there are any
+  ansible.builtin.assert:
+    that: not _proxmox_host_network_pending.stat.exists
+    fail_msg: >-
+      There are pending network changes. Apply or revert them first
+      (web UI: node, System, Network).
+    quiet: true
+
+- name: Read the network configuration
+  ansible.builtin.command:
+    argv: [pvesh, get, "/nodes/{{ ansible_facts['hostname'] }}/network", --output-format, json]
+  register: _proxmox_host_network
+  changed_when: false
+  check_mode: false
+
+- name: Check that existing bridges are internal
+  ansible.builtin.assert:
+    that:
+      - item.type == 'bridge'
+      - item.bridge_ports | default('') | length == 0
+      - item.address | default('') | length == 0
+      - item.address6 | default('') | length == 0
+    fail_msg: >-
+      {{ item.iface }} already exists, but it has a network card or an address.
+      Choose another name in proxmox_host_internal_bridges.
+    quiet: true
+  loop: >-
+    {{ _proxmox_host_network.stdout | from_json
+       | selectattr('iface', 'in', proxmox_host_internal_bridges | map(attribute='name')) }}
+  loop_control:
+    label: "{{ item.iface }}"
+
+# The host must not be reachable from the internal networks:
+#   disable_ipv6  Linux gives every active interface an IPv6 address (fe80::).
+#   rp_filter     Linux answers for all its addresses on every interface. A VM
+#                 could reach the host's normal address this way. The filter
+#                 drops everything that arrives here for the host.
+# udev applies the file whenever one of the bridges is created, also at boot.
+- name: Keep the host itself out of the internal networks
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (role proxmox_host)
+      {% for bridge in proxmox_host_internal_bridges %}
+      -net.ipv6.conf.{{ bridge.name }}.disable_ipv6 = 1
+      -net.ipv4.conf.{{ bridge.name }}.rp_filter = 1
+      {% endfor %}
+    dest: /etc/sysctl.d/60-internal-bridges.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Find the missing bridges
+  ansible.builtin.set_fact:
+    _proxmox_host_bridges_missing: >-
+      {{ proxmox_host_internal_bridges
+         | rejectattr('name', 'in', _proxmox_host_network.stdout | from_json | map(attribute='iface')) }}
+
+- name: Report the missing bridges
+  ansible.builtin.debug:
+    msg: "Will be created: {{ _proxmox_host_bridges_missing | map(attribute='name') | join(', ') }}"
+  when: _proxmox_host_bridges_missing | length > 0
+
+- name: Create the missing bridges
+  when:
+    - _proxmox_host_bridges_missing | length > 0
+    - not ansible_check_mode
+  block:
+    - name: Keep a copy of the previous configuration
+      ansible.builtin.copy:
+        src: /etc/network/interfaces
+        dest: /usr/local/etc/interfaces.previous
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+
+    # Only writes /etc/network/interfaces.new, nothing is active yet.
+    - name: Add the bridges to the pending configuration
+      ansible.builtin.command:
+        argv:
+          - pvesh
+          - create
+          - "/nodes/{{ ansible_facts['hostname'] }}/network"
+          - --iface
+          - "{{ item.name }}"
+          - --type
+          - bridge
+          - --autostart
+          - "1"
+          - --comments
+          - "{{ item.comment }}"
+      loop: "{{ _proxmox_host_bridges_missing }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+
+    - name: Check that nothing else would change
+      ansible.builtin.script:
+        cmd: >-
+          check-interfaces.py /etc/network/interfaces /etc/network/interfaces.new
+          {{ _proxmox_host_bridges_missing | map(attribute='name') | join(' ') }}
+        executable: python3
+      changed_when: false
+
+    # Runs on the host, so it works even if the connection is lost. Without
+    # AccuracySec, systemd may start it up to a minute late.
+    - name: Start a timer that restores the previous configuration
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --collect
+          - --unit=network-rollback
+          - --on-active=180
+          - --timer-property=AccuracySec=1s
+          - /bin/sh
+          - -c
+          - cp /usr/local/etc/interfaces.previous /etc/network/interfaces && ifreload -a
+      changed_when: true
+
+    - name: Apply the pending configuration
+      ansible.builtin.command:
+        argv: [pvesh, set, "/nodes/{{ ansible_facts['hostname'] }}/network"]
+      changed_when: true
+
+    - name: Wait until the bridges exist
+      ansible.builtin.wait_for:
+        path: "/sys/class/net/{{ item.name }}/bridge"
+        timeout: 30
+      loop: "{{ _proxmox_host_bridges_missing }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Close the current SSH connection
+      ansible.builtin.meta: reset_connection
+
+    - name: Log in again after the network reload
+      ansible.builtin.ping:
+
+    - name: Keep the new configuration by stopping the timer
+      ansible.builtin.systemd_service:
+        name: network-rollback.timer
+        state: stopped
+
+  rescue:
+    - name: Discard changes that are not applied yet
+      ansible.builtin.file:
+        path: /etc/network/interfaces.new
+        state: absent
+
+    - name: Report the failure
+      ansible.builtin.fail:
+        msg: >-
+          Creating the bridges failed at "{{ ansible_failed_task.name }}", see the error above.
+          If the change was already applied, the host restores the previous
+          network configuration within three minutes.
+
+# Every run, not only after a change. In check mode the bridges may not exist yet.
+# --ignore: without IPv6 in the kernel, the first setting does not exist.
+- name: Read the kernel settings of the internal bridges
+  ansible.builtin.command:
+    argv:
+      - sysctl
+      - --ignore
+      - --values
+      - "net.ipv6.conf.{{ item.name }}.disable_ipv6"
+      - "net.ipv4.conf.{{ item.name }}.rp_filter"
+  loop: "{{ proxmox_host_internal_bridges | difference(_proxmox_host_bridges_missing if ansible_check_mode else []) }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _proxmox_host_bridge_sysctl
+  changed_when: false
+  check_mode: false
+
+- name: Apply the kernel settings if they are not active
+  ansible.builtin.command:
+    cmd: sysctl --ignore --load=/etc/sysctl.d/60-internal-bridges.conf
+  when: _proxmox_host_bridge_sysctl.results | map(attribute='stdout_lines') | flatten | difference(['1']) | length > 0
+  changed_when: true
+
+- name: Read the addresses of the internal bridges
+  ansible.builtin.command:
+    argv: [ip, -brief, address, show, dev, "{{ item.item.name }}"]
+  loop: "{{ _proxmox_host_bridge_sysctl.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  register: _proxmox_host_bridge_addresses
+  changed_when: false
+  check_mode: false
+
+# The line is "<name> <state>", followed by the addresses, if there are any.
+- name: Check that the host has no address on them
+  ansible.builtin.assert:
+    that: item.stdout | split | length == 2
+    fail_msg: "The host has an address on an internal bridge: {{ item.stdout }}"
+    quiet: true
+  loop: "{{ _proxmox_host_bridge_addresses.results }}"
+  loop_control:
+    label: "{{ item.item.item.name }}"
+  when: not ansible_check_mode

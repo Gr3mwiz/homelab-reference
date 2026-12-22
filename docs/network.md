@@ -4,8 +4,9 @@ All lab VMs live in their own network behind a router VM. They reach the interne
 the network the Proxmox VE host is connected to. The reasons for this design are in
 [ADR-0006](adr/0006-router-vm-with-debian-and-nftables.md).
 
-> **Status: plan.** Nothing described here exists yet. The bridges, the router VM and its
-> rules follow in Phase 3, see the [roadmap](roadmap.md).
+> **Status:** The bridges are created by the `proxmox_host` role, see
+> [`ansible/README.md`](../ansible/README.md#host-configuration). The router VM and its rules
+> are still a plan, see the [roadmap](roadmap.md).
 
 All addresses are documentation ranges (RFC 5737). Real ones are in the private repository.
 
@@ -51,6 +52,10 @@ Boxes with double sides are networks. Dashed lines are added in Phase 5.
 - **The host gets no address on `vmbr1` and `vmbr2`**, not even the IPv6 link-local address
   Linux normally assigns by itself. Otherwise lab VMs could reach the host directly, past
   the router.
+- **The host also drops traffic for its other addresses there.** Linux answers for all its
+  addresses on every interface. A lab VM that gives itself an address from the upstream
+  network could otherwise reach the host through `vmbr1`. The kernel setting `rp_filter`
+  prevents that.
 - **Only `rt01` is connected to `vmbr0`.** Any other VM there would bypass the separation.
 - **`rt01` keeps its upstream address permanently.** It must be outside the DHCP range of the
   upstream router, or reserved there.

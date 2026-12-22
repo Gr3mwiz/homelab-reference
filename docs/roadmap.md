@@ -66,7 +66,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 
 ## Phase 3 – Networking · `v0.4.0`
 - [x] [Network plan](network.md) with documentation IP ranges (diagram), [ADR-0006](adr/0006-router-vm-with-debian-and-nftables.md)
-- [ ] Internal bridges (lab network, OpenStack provider network)
+- [x] Role `proxmox_host`: internal bridges (lab network, OpenStack provider network)
 - [ ] Router/firewall VM (Debian and nftables)
 
 ## Phase 4 – Ansible: baseline configuration · `v0.5.0`

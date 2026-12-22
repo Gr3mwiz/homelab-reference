@@ -141,6 +141,7 @@ uv run ansible-playbook playbooks/site.yml
 | `virtualization` | nested virtualization; IOMMU only if `proxmox_host_iommu_enabled` is set |
 | `smart` | drive health monitoring (smartd) |
 | `firewall` | Proxmox VE firewall, see below |
+| `network` | internal bridges from `proxmox_host_internal_bridges`, see below |
 | `storage` | allow cloud images and snippets on `proxmox_host_image_storage`, install the cloud-init file for all VMs |
 | `api_user` | user, role and token for OpenTofu, see [API access](#api-access-for-opentofu) |
 | `notifications` | e-mail notifications, only if `proxmox_host_smtp_server` is set, see [Notifications](#notifications) |
@@ -171,6 +172,13 @@ inventory. The role refuses to start if the control node is outside these networ
 While activating new rules, a timer on the host restores the previous configuration
 after three minutes unless a new SSH login and the web UI port work. Changes made in
 the web UI under Datacenter → Firewall are overwritten by the next run.
+
+**Internal bridges.** The role adds the bridges of the [network plan](../docs/network.md) that
+are missing. It never changes or removes an existing one, and stops if a configured bridge has
+a network card or an address. Applying the change reloads the network of the host, so keep the
+local console within reach. The role first checks that nothing but the new bridges would
+change. A timer then restores the previous configuration after three minutes unless a new SSH
+login works. To delete a bridge, remove it from the variable and then in the web UI.
 
 ## Notifications
 

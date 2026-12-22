@@ -39,6 +39,14 @@ proxmox_host_iommu_parameters: intel_iommu=on iommu=pt
 # Required; set it in the inventory, e.g. ["192.0.2.0/24"].
 proxmox_host_management_networks: []
 
+# Bridges without a network card, see docs/network.md. Removing an entry does
+# not delete the bridge. Use an empty list if you do not need any.
+proxmox_host_internal_bridges:
+  - name: vmbr1
+    comment: Lab network
+  - name: vmbr2
+    comment: OpenStack provider network
+
 # System disk whose SMART health is checked on every run.
 proxmox_host_smart_device: /dev/nvme0
 
