@@ -1,0 +1,25 @@
+---
+# SMART monitoring: drives report their own health. smartd checks all drives
+# regularly and mails root on problems; Debian's default configuration already
+# does that. Where those mails go is part of the notification setup (later step).
+
+- name: Install smartmontools
+  ansible.builtin.apt:
+    name: smartmontools
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Start SMART monitoring and enable it at boot
+  ansible.builtin.service:
+    name: smartmontools
+    state: started
+    enabled: true
+
+- name: Read the health of the system disk
+  ansible.builtin.command:
+    cmd: "smartctl -H {{ proxmox_host_smart_device }}"
+  register: _proxmox_host_smart_health
+  changed_when: false
+  failed_when: "'PASSED' not in _proxmox_host_smart_health.stdout"
+  check_mode: false

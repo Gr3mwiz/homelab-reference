@@ -53,7 +53,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] Role `proxmox_host`: package repositories (no-subscription, deb822), updates, base packages
 - [x] Role `proxmox_host`: time/NTP, locale, SSH hardening
 - [x] Role `proxmox_host`: nested virtualization, optional IOMMU
-- [ ] Role `proxmox_host`: Proxmox firewall, notifications, SMART monitoring
+- [~] Role `proxmox_host`: Proxmox firewall, notifications, SMART monitoring
 - [ ] Role `proxmox_host`: least-privilege API user, role and token for OpenTofu
 - [ ] Idempotency proof (second run = no changes), optionally Molecule
 - [ ] ADR-0001 Proxmox, ADR-0003 OpenStack deployment method; runbook "Fresh install to ready host"

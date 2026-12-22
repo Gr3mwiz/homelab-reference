@@ -138,6 +138,8 @@ uv run ansible-playbook playbooks/site.yml
 | `locale` | system locale (`proxmox_host_locale`) |
 | `ssh` | SSH hardening: key-based login only, see below |
 | `virtualization` | nested virtualization; IOMMU only if `proxmox_host_iommu_enabled` is set |
+| `smart` | drive health monitoring (smartd) |
+| `firewall` | Proxmox VE firewall, see below |
 
 Use `--tags` or `--skip-tags` to run only a part, e.g. `--skip-tags updates` to change
 the configuration without installing updates.
@@ -158,3 +160,10 @@ It stops before changing anything if the automation user has no authorized key,
 validates the new settings before they are used, and logs in again afterwards to prove
 that access still works. The web UI and the local console are not affected and still
 accept passwords; use them if SSH access is ever lost.
+
+**Firewall.** Incoming traffic is dropped, except from
+`proxmox_host_management_networks` to the management ports; set that variable in your
+inventory. The role refuses to start if the control node is outside these networks.
+While activating new rules, a timer on the host restores the previous configuration
+after three minutes unless a new SSH login and the web UI port work. Changes made in
+the web UI under Datacenter → Firewall are overwritten by the next run.

@@ -34,3 +34,10 @@ proxmox_host_kvm_module: kvm_intel
 # the lab does not pass hardware through. Takes effect after a reboot.
 proxmox_host_iommu_enabled: false
 proxmox_host_iommu_parameters: intel_iommu=on iommu=pt
+
+# Networks allowed to reach the management ports (web UI, SSH, SPICE, VNC).
+# Required; set it in the inventory, e.g. ["192.0.2.0/24"].
+proxmox_host_management_networks: []
+
+# System disk whose SMART health is checked on every run.
+proxmox_host_smart_device: /dev/nvme0

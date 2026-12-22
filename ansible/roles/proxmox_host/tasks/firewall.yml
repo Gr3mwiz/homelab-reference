@@ -1,0 +1,109 @@
+---
+# Proxmox VE firewall: incoming traffic is dropped, except from the management
+# networks to the management ports. Outgoing traffic is allowed.
+#
+# Proxmox VE also adds the network it detects as local to the management set
+# (see "pve-firewall localnet").
+#
+# Two safeguards against locking yourself out:
+#   1. Before: stop if this SSH connection does not come from a management network.
+#   2. After: a timer on the host undoes the change unless a new login succeeds.
+# Last resort is the local console: "pve-firewall stop".
+
+- name: Check that a management network is set
+  ansible.builtin.assert:
+    that: proxmox_host_management_networks | length > 0
+    fail_msg: Set proxmox_host_management_networks in the inventory.
+    quiet: true
+
+# No become: sudo would drop the SSH_CONNECTION variable.
+- name: Check that this connection comes from a management network
+  ansible.builtin.command:
+    argv: "{{ ['python3', '-c', _proxmox_host_check_script] + proxmox_host_management_networks }}"
+  vars:
+    _proxmox_host_check_script: |
+      import ipaddress, os, sys
+      client = ipaddress.ip_address(os.environ["SSH_CONNECTION"].split()[0])
+      networks = [ipaddress.ip_network(n) for n in sys.argv[1:]]
+      if not any(client in n for n in networks):
+          sys.exit(f"{client} is not in proxmox_host_management_networks")
+  become: false
+  changed_when: false
+  check_mode: false
+
+# /etc/pve is a special file system without normal file permissions, which the
+# template module cannot handle. So write a normal file first and copy it.
+- name: Write the firewall configuration to a staging file
+  ansible.builtin.template:
+    src: cluster.fw.j2
+    dest: /usr/local/etc/cluster.fw
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Compare it with the active configuration
+  ansible.builtin.command:
+    cmd: cmp /usr/local/etc/cluster.fw /etc/pve/firewall/cluster.fw
+  register: _proxmox_host_firewall_compare
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Activate the new firewall configuration
+  when:
+    - _proxmox_host_firewall_compare.rc != 0
+    - not ansible_check_mode
+  block:
+    - name: Keep a copy of the previous configuration
+      ansible.builtin.shell:
+        cmd: |
+          if [ -e /etc/pve/firewall/cluster.fw ]; then
+            cp /etc/pve/firewall/cluster.fw /usr/local/etc/cluster.fw.previous
+          else
+            printf '[OPTIONS]\nenable: 0\n' > /usr/local/etc/cluster.fw.previous
+          fi
+      changed_when: true
+
+    # Runs on the host, so it works even if the connection is lost. Without
+    # AccuracySec, systemd may start it up to a minute late.
+    - name: Start a timer that restores the previous configuration
+      ansible.builtin.command:
+        cmd: >-
+          systemd-run --collect --unit=firewall-rollback --on-active=180
+          --timer-property=AccuracySec=1s
+          cp /usr/local/etc/cluster.fw.previous /etc/pve/firewall/cluster.fw
+      changed_when: true
+
+    - name: Copy the configuration into place
+      ansible.builtin.command:
+        cmd: cp /usr/local/etc/cluster.fw /etc/pve/firewall/cluster.fw
+      changed_when: true
+
+    # The firewall service picks up changes within a few seconds.
+    - name: Wait until the firewall is active
+      ansible.builtin.command:
+        cmd: pve-firewall status
+      register: _proxmox_host_firewall_status
+      changed_when: false
+      until: "'Status: enabled/running' in _proxmox_host_firewall_status.stdout_lines"
+      retries: 12
+      delay: 5
+
+    - name: Close the current SSH connection
+      ansible.builtin.meta: reset_connection
+
+    - name: Log in again through the firewall
+      ansible.builtin.ping:
+
+    - name: Check that the web UI is reachable from the control node
+      ansible.builtin.wait_for:
+        host: "{{ ansible_host }}"
+        port: 8006
+        timeout: 10
+      delegate_to: localhost
+      become: false
+
+    - name: Keep the new configuration by stopping the timer
+      ansible.builtin.systemd_service:
+        name: firewall-rollback.timer
+        state: stopped

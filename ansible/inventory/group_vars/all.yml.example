@@ -10,3 +10,8 @@ bootstrap_user: ansible
 # Public keys only; the private key never leaves the control node.
 bootstrap_authorized_keys:
   - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExamp admin@lab.example"
+
+# Networks allowed to reach the management ports of the Proxmox VE hosts.
+# Must contain the control node, otherwise the firewall is not enabled.
+proxmox_host_management_networks:
+  - 192.0.2.0/24
