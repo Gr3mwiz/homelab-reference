@@ -26,8 +26,15 @@ variable "vms" {
     disk_size_gb = optional(number, 10)
     ipv4_address = optional(string, "dhcp")
     ipv4_gateway = optional(string)
+    # Ansible groups of this VM, e.g. ["monitoring"]. Letters, digits and underscores.
+    groups = optional(set(string), [])
   }))
   default = {}
+
+  validation {
+    condition     = alltrue([for group in flatten([for vm in var.vms : tolist(vm.groups)]) : can(regex("^[a-z][a-z0-9_]*$", group))])
+    error_message = "Group names: lower-case letters, digits and underscores, starting with a letter."
+  }
 }
 
 # The next two have no default on purpose: without them OpenTofu stops, instead

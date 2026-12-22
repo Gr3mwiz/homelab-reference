@@ -10,3 +10,8 @@ output "ipv4_address" {
     if !startswith(address, "127.")
   ][0], null)
 }
+
+output "username" {
+  description = "User to log in with."
+  value       = var.username
+}
