@@ -73,7 +73,8 @@ Follow the runbook [Fresh install to ready host](docs/runbooks/fresh-install.md)
 empty disk to a Proxmox VE host configured by Ansible. Details on inventory, playbooks and
 the `proxmox_host` role are in [`ansible/README.md`](ansible/README.md).
 
-VMs with OpenTofu follow in phase 2.
+VMs with OpenTofu follow in phase 2; the provider setup is described in
+[`tofu/README.md`](tofu/README.md).
 
 ## How this was built
 

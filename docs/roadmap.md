@@ -58,7 +58,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] ADR-0001 Proxmox, ADR-0003 OpenStack deployment method; runbook ["Fresh install to ready host"](runbooks/fresh-install.md)
 
 ## Phase 2 – OpenTofu: VMs as code · `v0.3.0`
-- [ ] Provider configuration `bpg/proxmox`, variables, `*.tfvars.example`
+- [x] Provider configuration `bpg/proxmox`, variables, `*.tfvars.example`; see [`tofu/README.md`](../tofu/README.md)
 - [ ] State strategy (ADR)
 - [ ] Cloud image and cloud-init template
 - [ ] Module `modules/vm` and a first test VM
