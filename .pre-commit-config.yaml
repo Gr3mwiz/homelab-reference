@@ -39,7 +39,9 @@ repos:
 
       - id: ansible-lint
         name: ansible-lint
-        entry: uv run --frozen ansible-lint
+        # ansible-lint runs from the repository root; without the config file it
+        # would not find the roles in ansible/roles.
+        entry: env ANSIBLE_CONFIG=ansible/ansible.cfg uv run --frozen ansible-lint
         language: system
         files: ^ansible/
         pass_filenames: false

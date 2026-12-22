@@ -13,7 +13,8 @@ ansible/
 │       └── all.yml.example  # placeholder variables (automation user, SSH keys)
 ├── playbooks/
 │   ├── ping.yml             # connectivity check, changes nothing
-│   └── bootstrap.yml        # one-time setup of the automation user
+│   ├── bootstrap.yml        # one-time setup of the automation user
+│   └── site.yml             # main playbook: full host configuration
 ├── roles/
 │   └── proxmox_host/        # Proxmox VE host configuration
 └── collections/             # installed collections (gitignored)
@@ -117,3 +118,33 @@ Repository notes: only deb822 `.sources` files are handled, as written by the
 Proxmox VE 9 installer. If you already added a no-subscription repository under a
 different file name, remove it to avoid duplicate sources. A Ceph no-subscription
 repository is added only if `proxmox_host_ceph_release` is set (e.g. `squid`).
+
+## Host configuration
+
+After the bootstrap, `site.yml` is the playbook for everything else. It connects as
+the automation user and applies the `proxmox_host` role:
+
+```sh
+cd ansible
+uv run ansible-playbook playbooks/site.yml
+```
+
+| Tag | What it does |
+|---|---|
+| `repositories` | package repositories, see [Bootstrap](#bootstrap) |
+| `packages` | base packages from `proxmox_host_packages` |
+| `updates` | full upgrade (`dist`), then a check for a pending kernel reboot |
+
+Use `--tags` or `--skip-tags` to run only a part, e.g. `--skip-tags updates` to change
+the configuration without installing updates.
+
+**Reboots.** A new kernel needs a reboot, which stops all VMs on the host. By default
+the role only reports it. To let Ansible reboot the host and wait until it is back:
+
+```sh
+uv run ansible-playbook playbooks/site.yml --tags updates -e proxmox_host_reboot_allowed=true
+```
+
+The host reboots only if a newer kernel is installed than the one running. Do not use
+this while an older kernel is pinned (`proxmox-boot-tool kernel pin`): the host would
+reboot on every run.

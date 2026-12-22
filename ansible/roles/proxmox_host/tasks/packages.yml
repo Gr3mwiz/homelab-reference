@@ -1,0 +1,9 @@
+---
+# Small set of admin tools. Workloads belong in VMs, not on the hypervisor.
+
+- name: Install the base packages
+  ansible.builtin.apt:
+    name: "{{ proxmox_host_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
