@@ -38,8 +38,14 @@ resource "proxmox_virtual_environment_vm" "this" {
     ssd     = true
   }
 
-  network_device {
-    bridge = var.bridge
+  # In the VM: eth0, eth1, ... in the order of the list.
+  dynamic "network_device" {
+    for_each = var.network_interfaces
+    content {
+      bridge = network_device.value.bridge
+      # Proxmox VE stores upper-case letters. Null = it picks a random address.
+      mac_address = try(upper(network_device.value.mac_address), null)
+    }
   }
 
   # Debian cloud images send the boot messages to the serial port.
@@ -65,10 +71,23 @@ resource "proxmox_virtual_environment_vm" "this" {
       keys     = var.ssh_public_keys
     }
 
-    ip_config {
-      ipv4 {
-        address = var.ipv4_address
-        gateway = var.ipv4_gateway
+    # Belongs to the network devices above by its position, so both blocks must
+    # use the same list.
+    dynamic "ip_config" {
+      for_each = var.network_interfaces
+      content {
+        ipv4 {
+          address = ip_config.value.ipv4_address
+          gateway = ip_config.value.ipv4_gateway
+        }
+      }
+    }
+
+    # Without this block the VM gets the DNS servers of the host.
+    dynamic "dns" {
+      for_each = length(var.dns_servers) > 0 ? [var.dns_servers] : []
+      content {
+        servers = dns.value
       }
     }
   }
@@ -77,10 +96,5 @@ resource "proxmox_virtual_environment_vm" "this" {
     # The image is only copied when the VM is created. A newer image must not
     # touch existing VMs.
     ignore_changes = [disk[0].import_from]
-
-    precondition {
-      condition     = (var.ipv4_address == "dhcp") == (var.ipv4_gateway == null)
-      error_message = "VM ${var.name}: set ipv4_gateway for a fixed address, and leave it out for dhcp."
-    }
   }
 }

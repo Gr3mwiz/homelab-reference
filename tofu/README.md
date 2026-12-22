@@ -65,20 +65,37 @@ The state changes with every `apply`, even if nothing changed on the host.
 
 ## VMs
 
-VMs are entries in the variable `vms` in the private `tofu/lab.tfvars`. Only the address needs
-a decision, everything else has a default:
+VMs are entries in the variable `vms` in the private `tofu/lab.tfvars`. Only the network needs
+a decision, everything else has a default. A VM in the lab network:
 
 ```hcl
 vms = {
   test01 = {
-    ipv4_address = "192.0.2.50/24"
-    ipv4_gateway = "192.0.2.1"
+    network_interfaces = [
+      { bridge = "vmbr1", ipv4_address = "198.51.100.10/24", ipv4_gateway = "198.51.100.1" },
+    ]
+    dns_servers = ["198.51.100.1"]
+    jump_host   = "rt01"
   }
 }
 ```
 
+- **Several network cards:** one entry each. The first one is `eth0` in the VM, and Ansible
+  connects to its address. Exactly one entry has the gateway.
+- **Fixed MAC address:** set `mac_address` if another device recognizes the VM by it, such as a
+  router with an address reservation. Otherwise the VM gets a new one whenever it is created
+  again.
+- **DNS:** lab VMs cannot reach the DNS server of the host, so they need `dns_servers`.
+- **Jump host:** with `jump_host`, the inventory for Ansible contains the way through that VM.
+- **Router first:** a lab VM installs its guest agent from the internet on first boot. The
+  router has to be up and configured before.
+
+The router itself is in `terraform.tfvars.example`, the networks are in the
+[network plan](../docs/network.md).
+
 After `apply`, the output `vm_addresses` shows the address the guest agent reported from
-inside the VM. Log in with `ssh ansible@<address>`; there is no password.
+inside the VM. Log in with `ssh ansible@<address>`, or `ssh -J ansible@<router> ansible@<address>`
+behind the router; there is no password.
 
 - **First boot** takes a few minutes, because the VM installs the guest agent and updates.
   `apply` waits for the agent, at most five minutes.

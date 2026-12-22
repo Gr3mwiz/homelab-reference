@@ -8,6 +8,11 @@ output "vm_addresses" {
   value       = { for name, vm in module.vm : name => vm.ipv4_address }
 }
 
+locals {
+  # Address of the first network card of each VM, without the prefix length.
+  vm_hosts = { for name, vm in var.vms : name => split("/", vm.network_interfaces[0].ipv4_address)[0] }
+}
+
 # Ansible reads JSON as an inventory, so this output can be used directly:
 # see tofu/README.md.
 output "ansible_inventory" {
@@ -16,11 +21,16 @@ output "ansible_inventory" {
     {
       vms = {
         hosts = {
-          for name, vm in module.vm : name => {
-            # A fixed address is known in advance, a DHCP address comes from the guest agent.
-            ansible_host = var.vms[name].ipv4_address == "dhcp" ? vm.ipv4_address : split("/", var.vms[name].ipv4_address)[0]
-            ansible_user = vm.username
-          }
+          for name, vm in module.vm : name => merge(
+            {
+              ansible_host = local.vm_hosts[name]
+              ansible_user = vm.username
+            },
+            # Networks behind a router VM: SSH goes through that VM.
+            var.vms[name].jump_host == null ? {} : {
+              ansible_ssh_common_args = "-o ProxyJump=${module.vm[var.vms[name].jump_host].username}@${local.vm_hosts[var.vms[name].jump_host]}"
+            }
+          )
         }
       }
     },

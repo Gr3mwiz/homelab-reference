@@ -24,8 +24,18 @@ variable "vms" {
     cores        = optional(number, 2)
     memory_mb    = optional(number, 2048)
     disk_size_gb = optional(number, 10)
-    ipv4_address = optional(string, "dhcp")
-    ipv4_gateway = optional(string)
+    # In order: the first one is eth0, and Ansible connects to its address.
+    # Details in modules/vm/variables.tf.
+    network_interfaces = list(object({
+      bridge       = string
+      ipv4_address = string
+      ipv4_gateway = optional(string)
+      mac_address  = optional(string)
+    }))
+    # Empty = the DNS servers of the host.
+    dns_servers = optional(list(string), [])
+    # Name of the VM that SSH connections go through, e.g. "rt01".
+    jump_host = optional(string)
     # Ansible groups of this VM, e.g. ["monitoring"]. Letters, digits and underscores.
     groups = optional(set(string), [])
   }))
@@ -34,6 +44,16 @@ variable "vms" {
   validation {
     condition     = alltrue([for group in flatten([for vm in var.vms : tolist(vm.groups)]) : can(regex("^[a-z][a-z0-9_]*$", group))])
     error_message = "Group names: lower-case letters, digits and underscores, starting with a letter."
+  }
+
+  validation {
+    condition     = alltrue([for vm in var.vms : length(vm.network_interfaces) > 0])
+    error_message = "Every VM needs at least one entry in network_interfaces."
+  }
+
+  validation {
+    condition     = alltrue([for vm in var.vms : try(var.vms[vm.jump_host].jump_host == null, false) if vm.jump_host != null])
+    error_message = "jump_host must be the name of another VM in this list that has no jump_host itself."
   }
 }
 

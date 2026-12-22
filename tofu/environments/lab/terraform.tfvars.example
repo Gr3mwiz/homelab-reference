@@ -8,15 +8,24 @@ ssh_public_keys = [
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExamp admin@lab.example",
 ]
 
+# Networks and addresses: docs/network.md.
 vms = {
-  test01 = {
-    ipv4_address = "192.0.2.50/24"
-    ipv4_gateway = "192.0.2.1"
+  # The router is the only VM on vmbr0.
+  rt01 = {
+    cores     = 1
+    memory_mb = 1024
+    groups    = ["router"]
+    network_interfaces = [
+      { bridge = "vmbr0", ipv4_address = "192.0.2.2/24", ipv4_gateway = "192.0.2.1" },
+      { bridge = "vmbr1", ipv4_address = "198.51.100.1/24" },
+    ]
   }
   # Everything else has a default, see variables.tf.
-  test02 = {
-    cores     = 4
-    memory_mb = 4096
-    groups    = ["monitoring"]
+  test01 = {
+    network_interfaces = [
+      { bridge = "vmbr1", ipv4_address = "198.51.100.10/24", ipv4_gateway = "198.51.100.1" },
+    ]
+    dns_servers = ["198.51.100.1"]
+    jump_host   = "rt01"
   }
 }
