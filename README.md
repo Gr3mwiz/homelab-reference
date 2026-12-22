@@ -15,9 +15,9 @@ explainable.
 
 ## Status
 
-Phase 1 (Proxmox from scratch) is complete and released as `v0.2.0`: Ansible turns a fresh
-Proxmox VE installation into a hardened, monitored host, ready for OpenTofu. Next up:
-Phase 2 – VMs as code with OpenTofu.
+Phase 2 (VMs as code) is complete and released as `v0.3.0`: Ansible turns a fresh Proxmox VE
+installation into a hardened, monitored host, and OpenTofu creates Debian VMs on it and hands
+them over to Ansible. Next up: Phase 3 – a separate lab network behind a router VM.
 See the [roadmap](docs/roadmap.md) for the phases, and the
 [milestones](https://github.com/Gr3mwiz/homelab-reference/milestones) for open work.
 
@@ -73,8 +73,8 @@ Follow the runbook [Fresh install to ready host](docs/runbooks/fresh-install.md)
 empty disk to a Proxmox VE host configured by Ansible. Details on inventory, playbooks and
 the `proxmox_host` role are in [`ansible/README.md`](ansible/README.md).
 
-VMs with OpenTofu follow in phase 2; the provider setup is described in
-[`tofu/README.md`](tofu/README.md).
+Then create VMs with OpenTofu: connection to the host, encrypted state, cloud image and the
+VM module are described in [`tofu/README.md`](tofu/README.md).
 
 ## How this was built
 

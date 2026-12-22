@@ -173,7 +173,7 @@ uv run ansible-playbook playbooks/site.yml   # must report changed=0 and failed=
 - `sudo pve-firewall status` on the host reports `enabled/running`.
 - The web UI still opens.
 
-The host is ready. VMs follow with OpenTofu, see the [roadmap](../roadmap.md).
+The host is ready. Create VMs with OpenTofu next, see [`tofu/README.md`](../../tofu/README.md).
 
 ## If something goes wrong
 
