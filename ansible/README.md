@@ -169,6 +169,35 @@ While activating new rules, a timer on the host restores the previous configurat
 after three minutes unless a new SSH login and the web UI port work. Changes made in
 the web UI under Datacenter → Firewall are overwritten by the next run.
 
+## Idempotency check
+
+Running `site.yml` on a host that is already configured must change nothing. To verify
+this after changing the role, run the full playbook twice, without `--tags`:
+
+```sh
+cd ansible
+uv run ansible-playbook playbooks/site.yml   # may report changes
+uv run ansible-playbook playbooks/site.yml   # must report changed=0 and failed=0
+```
+
+The first run applies whatever is new, including package updates. The second run is the
+check. If it reports `changed`, the task name in the output shows which part is not
+idempotent. The one legitimate exception is a package update published between the runs.
+
+Two limits to keep in mind:
+
+- Tasks that run plain commands (`pveum`, `systemd-run`, ...) cannot detect changes on
+  their own. The role reads the current state first and runs the command only if needed,
+  so `skipping` in the second run is the expected result there.
+- The check proves that nothing changes, not that the settings are right. That is the job
+  of the checks inside the role, such as `sshd -T` or the login through the firewall.
+
+Status: verified on Proxmox VE 9.3 in December 2026, `changed=0`.
+
+There is no Molecule scenario. The role depends on parts that a container does not have
+(the `/etc/pve` cluster file system, the Proxmox VE firewall, KVM), so a test there would
+mostly exercise stand-ins.
+
 ## API access for OpenTofu
 
 OpenTofu talks to the Proxmox VE API with its own user (`opentofu@pve`), a custom role
