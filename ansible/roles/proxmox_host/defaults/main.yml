@@ -26,3 +26,11 @@ proxmox_host_timezone: Europe/Berlin
 
 # System locale, UTF-8 only.
 proxmox_host_locale: en_US.UTF-8
+
+# KVM module of the CPU: kvm_intel or kvm_amd.
+proxmox_host_kvm_module: kvm_intel
+
+# Set IOMMU kernel parameters for hardware passthrough. Off by default because
+# the lab does not pass hardware through. Takes effect after a reboot.
+proxmox_host_iommu_enabled: false
+proxmox_host_iommu_parameters: intel_iommu=on iommu=pt

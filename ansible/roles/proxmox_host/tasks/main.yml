@@ -1,6 +1,6 @@
 ---
-# Entry point of the proxmox_host role. Further task files (nested
-# virtualization, firewall, ...) are added in later steps.
+# Entry point of the proxmox_host role. Further task files (firewall,
+# notifications, ...) are added in later steps.
 # Each part has a tag, so it can be run or skipped on its own.
 
 - name: Configure package repositories
@@ -26,3 +26,7 @@
 - name: Harden SSH
   ansible.builtin.import_tasks: ssh.yml
   tags: ssh
+
+- name: Configure virtualization features
+  ansible.builtin.import_tasks: virtualization.yml
+  tags: virtualization

@@ -1,0 +1,66 @@
+---
+# Nested virtualization and optional IOMMU.
+#
+# Nested virtualization passes the CPU's virtualization feature on to VMs, so
+# a VM can run its own VMs at full speed. OpenStack in a VM needs this.
+# Recent kernels enable it by default; the option makes it explicit.
+# A VM only sees the feature if its CPU type is "host".
+
+- name: Look for the KVM module
+  ansible.builtin.stat:
+    path: "/sys/module/{{ proxmox_host_kvm_module }}/parameters/nested"
+  register: _proxmox_host_kvm_nested_file
+
+- name: Stop if the KVM module is not loaded
+  ansible.builtin.assert:
+    that: _proxmox_host_kvm_nested_file.stat.exists
+    fail_msg: >-
+      Module {{ proxmox_host_kvm_module }} is not loaded. Enable virtualization
+      (Intel VT-x or AMD-V) in the BIOS and check proxmox_host_kvm_module.
+    quiet: true
+
+- name: Enable nested virtualization
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (role proxmox_host)
+      options {{ proxmox_host_kvm_module }} nested=1
+    dest: /etc/modprobe.d/kvm-nested.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Read the active setting
+  ansible.builtin.command:
+    cmd: "cat /sys/module/{{ proxmox_host_kvm_module }}/parameters/nested"
+  register: _proxmox_host_kvm_nested
+  changed_when: false
+  check_mode: false
+
+# The option is read when the module loads. Reloading it would require
+# stopping all VMs, so a reboot is the simple way.
+- name: Report if nested virtualization is not active yet
+  ansible.builtin.debug:
+    msg: Nested virtualization is configured but not active yet. Reboot the host.
+  when: _proxmox_host_kvm_nested.stdout not in ['Y', '1']
+
+# IOMMU (Intel VT-d) is only needed to pass real hardware through to a VM.
+# This covers hosts that boot with GRUB. Hosts that boot with systemd-boot
+# (e.g. ZFS on UEFI) read /etc/kernel/cmdline instead.
+- name: Set the IOMMU kernel parameters
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (role proxmox_host)
+      GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT {{ proxmox_host_iommu_parameters }}"
+    dest: /etc/default/grub.d/iommu.cfg
+    owner: root
+    group: root
+    mode: "0644"
+  when: proxmox_host_iommu_enabled | bool
+  notify: Update GRUB
+
+- name: Remove the IOMMU kernel parameters
+  ansible.builtin.file:
+    path: /etc/default/grub.d/iommu.cfg
+    state: absent
+  when: not proxmox_host_iommu_enabled | bool
+  notify: Update GRUB
