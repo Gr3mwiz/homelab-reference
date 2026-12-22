@@ -35,9 +35,18 @@
       (web UI: node, System, Network).
     quiet: true
 
+# The node name in Proxmox VE is the short host name. site.yml does not gather
+# facts, so read it here.
+- name: Read the node name
+  ansible.builtin.command:
+    cmd: hostname --short
+  register: _proxmox_host_node
+  changed_when: false
+  check_mode: false
+
 - name: Read the network configuration
   ansible.builtin.command:
-    argv: [pvesh, get, "/nodes/{{ ansible_facts['hostname'] }}/network", --output-format, json]
+    argv: [pvesh, get, "/nodes/{{ _proxmox_host_node.stdout }}/network", --output-format, json]
   register: _proxmox_host_network
   changed_when: false
   check_mode: false
@@ -109,7 +118,7 @@
         argv:
           - pvesh
           - create
-          - "/nodes/{{ ansible_facts['hostname'] }}/network"
+          - "/nodes/{{ _proxmox_host_node.stdout }}/network"
           - --iface
           - "{{ item.name }}"
           - --type
@@ -148,7 +157,7 @@
 
     - name: Apply the pending configuration
       ansible.builtin.command:
-        argv: [pvesh, set, "/nodes/{{ ansible_facts['hostname'] }}/network"]
+        argv: [pvesh, set, "/nodes/{{ _proxmox_host_node.stdout }}/network"]
       changed_when: true
 
     - name: Wait until the bridges exist
