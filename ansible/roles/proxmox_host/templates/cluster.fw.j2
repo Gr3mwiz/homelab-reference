@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+
+[OPTIONS]
+enable: 1
+policy_in: DROP
+policy_out: ACCEPT
+
+# Proxmox VE opens its management ports (web UI, SSH, SPICE, VNC) for this set.
+[IPSET management]
+{% for network in proxmox_host_management_networks %}
+{{ network }}
+{% endfor %}
+
+[RULES]
+IN Ping(ACCEPT) -source +management

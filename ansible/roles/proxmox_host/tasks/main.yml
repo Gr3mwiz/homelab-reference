@@ -1,6 +1,6 @@
 ---
-# Entry point of the proxmox_host role. Further task files (firewall,
-# notifications, ...) are added in later steps.
+# Entry point of the proxmox_host role. Further task files
+# (notifications, API user, ...) are added in later steps.
 # Each part has a tag, so it can be run or skipped on its own.
 
 - name: Configure package repositories
@@ -30,3 +30,11 @@
 - name: Configure virtualization features
   ansible.builtin.import_tasks: virtualization.yml
   tags: virtualization
+
+- name: Configure SMART monitoring
+  ansible.builtin.import_tasks: smart.yml
+  tags: smart
+
+- name: Configure the firewall
+  ansible.builtin.import_tasks: firewall.yml
+  tags: firewall
