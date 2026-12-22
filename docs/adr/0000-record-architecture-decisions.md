@@ -41,7 +41,7 @@ Architecturally significant decisions are recorded as **Architecture Decision Re
 | ADR | Title | Status |
 |---|---|---|
 | [0000](0000-record-architecture-decisions.md) | Record architecture decisions | Accepted |
-| 0001 | Proxmox VE as the hypervisor | Planned (phase 1) |
+| [0001](0001-proxmox-ve-as-hypervisor.md) | Proxmox VE as the hypervisor | Accepted |
 | [0002](0002-two-repository-model.md) | Two-repository model | Accepted |
-| 0003 | OpenStack deployment method | Planned (phase 1) |
+| [0003](0003-openstack-with-kolla-ansible.md) | OpenStack with Kolla-Ansible, all-in-one in a VM | Accepted |
 | [0004](0004-secrets-management-with-sops-and-age.md) | Secrets management with SOPS and age | Accepted |
