@@ -38,6 +38,10 @@
   ansible.builtin.import_tasks: firewall.yml
   tags: firewall
 
+- name: Create the internal bridges
+  ansible.builtin.import_tasks: network.yml
+  tags: network
+
 - name: Prepare the storage for cloud images
   ansible.builtin.import_tasks: storage.yml
   tags: storage
