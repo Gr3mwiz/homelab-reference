@@ -7,3 +7,16 @@ variable "proxmox_endpoint" {
     error_message = "Use the form https://<address>:8006/, without /api2/json."
   }
 }
+
+# The next two have no default on purpose: without them OpenTofu stops, instead
+# of creating a state in the wrong place. scripts/tofu-lab.sh sets both.
+variable "state_path" {
+  description = "Absolute path of the state file. It belongs in the private repository."
+  type        = string
+}
+
+variable "state_passphrase" {
+  description = "Passphrase the state is encrypted with, at least 16 characters. Comes from the environment, never from a file in plain text."
+  type        = string
+  sensitive   = true
+}

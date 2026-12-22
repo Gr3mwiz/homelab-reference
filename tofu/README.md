@@ -13,8 +13,12 @@ the version of Proxmox VE, which proves that address, certificate and API token 
 | What | Where it comes from |
 |---|---|
 | Address of the API | `*.tfvars` file in the private repository, see `environments/lab/terraform.tfvars.example` |
-| API token | environment variable `PROXMOX_VE_API_TOKEN`, decrypted by `sops exec-env` for one command. Created by the `proxmox_host` role, see [`ansible/README.md`](../ansible/README.md#api-access-for-opentofu) |
+| API token | environment variable `PROXMOX_VE_API_TOKEN`, from `secrets/proxmox-api-token.sops.yaml`. Created by the `proxmox_host` role, see [`ansible/README.md`](../ansible/README.md#api-access-for-opentofu) |
 | CA certificate of the host | file in the private repository, found through `SSL_CERT_DIR` |
+| State | `tofu/state/lab.tfstate` in the private repository, encrypted, see [ADR-0005](../docs/adr/0005-encrypted-state-in-the-private-repository.md) |
+| Passphrase of the state | environment variable `TF_VAR_state_passphrase`, from `secrets/tofu-state.sops.yaml` |
+
+`scripts/tofu-lab.sh` collects all of this for a single run.
 
 **Certificate.** Proxmox VE signs its own certificate, so no system trusts it by default.
 Many examples switch the check off with `insecure = true`. Then the token would go to
@@ -31,23 +35,33 @@ The certificate is not a secret, unlike the CA key, which stays on the host. On 
 command only, because other tools may treat it as a replacement. macOS ignores the variable;
 add the certificate to the keychain there.
 
+**State.** Create the directory and the passphrase once. The command never writes the
+passphrase to disk in plain text:
+
+```sh
+mkdir -p tofu/state
+printf 'TF_VAR_state_passphrase: "%s"\n' "$(openssl rand -hex 32)" |
+  sops encrypt --filename-override secrets/tofu-state.sops.yaml /dev/stdin > secrets/tofu-state.sops.yaml
+```
+
+Do not repeat this once a state exists: a new passphrase cannot open the old state. The
+`.gitignore` of the private repository must allow `tofu/state/lab.tfstate`.
+
 ## Usage
 
 Run everything from the root of the private repository, which contains this one as `public/`:
 
 ```sh
-tofu -chdir=public/tofu/environments/lab init
-
-SSL_CERT_DIR=$PWD/tofu/ca sops exec-env secrets/proxmox-api-token.sops.yaml \
-  'tofu -chdir=public/tofu/environments/lab plan -var-file=$PWD/tofu/lab.tfvars'
+public/scripts/tofu-lab.sh init
+public/scripts/tofu-lab.sh plan
+public/scripts/tofu-lab.sh apply
 ```
 
-`-chdir` makes OpenTofu resolve paths from the environment directory, hence the absolute
-paths with `$PWD`. `init` downloads the provider and is needed once per clone and after
-provider updates.
+`init` is needed once per clone and after changes to the provider or the backend. `plan`
+only reads. `apply` shows the plan and asks before it changes anything.
 
-Do not run `tofu apply` yet: where the state is stored is decided in the next step of
-phase 2.
+**After every `apply`, commit and push the state**, and run `git pull` before you start.
+The state changes with every `apply`, even if nothing changed on the host.
 
 ## Provider version
 
@@ -57,7 +71,7 @@ the version in `versions.tf` if necessary, then record the checksums for Linux a
 
 ```sh
 cd tofu/environments/lab
-tofu init -upgrade
+tofu init -upgrade -backend=false
 tofu providers lock -platform=linux_amd64 -platform=darwin_arm64
 ```
 
@@ -68,7 +82,9 @@ first; before version 1.0, minor releases contain breaking changes.
 
 | Message | Cause |
 |---|---|
-| `certificate signed by unknown authority` | `SSL_CERT_DIR` is missing or points to the wrong directory |
+| `certificate signed by unknown authority` | CA certificate is missing in `tofu/ca`, or the host was reinstalled and has a new one |
 | `HTTP 401` | token is wrong or was rotated |
-| `must provide either username and password, an API token, or a ticket` | started without `sops exec-env` |
-| `Given variables file ... does not exist` | relative path after `-var-file`, use `$PWD/...` |
+| `must provide either username and password, an API token, or a ticket` | `tofu` started directly instead of through `scripts/tofu-lab.sh` |
+| `Backend initialization required` | run `init` first |
+| `decryption failed for all provided methods` | wrong passphrase, or the state was damaged |
+| `encountered unencrypted payload` | the state file is not encrypted; do not commit it |

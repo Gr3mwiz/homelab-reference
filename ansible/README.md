@@ -254,7 +254,7 @@ and then logs in with it once. If encryption fails, the token is deleted again. 
 holds one key, `PROXMOX_VE_API_TOKEN`, the variable the `bpg/proxmox` provider reads:
 
 ```sh
-sops exec-env secrets/proxmox-api-token.sops.yaml 'tofu plan'
+public/scripts/tofu-lab.sh plan   # decrypts the token for this run, see tofu/README.md
 ```
 
 **Rotation.** The token has no expiry date. To replace it, for example after a suspected

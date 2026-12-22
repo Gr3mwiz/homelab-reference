@@ -59,7 +59,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 
 ## Phase 2 – OpenTofu: VMs as code · `v0.3.0`
 - [x] Provider configuration `bpg/proxmox`, variables, `*.tfvars.example`; see [`tofu/README.md`](../tofu/README.md)
-- [ ] State strategy (ADR)
+- [x] State strategy: [ADR-0005](adr/0005-encrypted-state-in-the-private-repository.md)
 - [ ] Cloud image and cloud-init template
 - [ ] Module `modules/vm` and a first test VM
 - [ ] Outputs for the Ansible inventory
