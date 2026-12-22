@@ -17,5 +17,6 @@ vms = {
   test02 = {
     cores     = 4
     memory_mb = 4096
+    groups    = ["monitoring"]
   }
 }

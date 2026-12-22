@@ -62,7 +62,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] State strategy: [ADR-0005](adr/0005-encrypted-state-in-the-private-repository.md)
 - [x] Cloud image and cloud-init file for all VMs (image reference instead of a template VM)
 - [x] Module `modules/vm` and a first test VM
-- [ ] Outputs for the Ansible inventory
+- [x] Outputs for the Ansible inventory
 
 ## Phase 3 – Networking · `v0.4.0`
 - [ ] Network plan with documentation IP ranges (diagram)

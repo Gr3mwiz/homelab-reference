@@ -91,6 +91,19 @@ inside the VM. Log in with `ssh ansible@<address>`; there is no password.
 Always read the plan before confirming. `must be replaced` means that the VM is deleted and
 created again, without its data.
 
+## Handover to Ansible
+
+The output `ansible_inventory` lists all VMs in the group `vms`, plus the groups set with
+`groups = [...]` in `vms`. Ansible reads JSON files as inventory:
+
+```sh
+public/scripts/tofu-lab.sh output -json ansible_inventory > /tmp/vms.json
+uv run --project public ansible-playbook -i /tmp/vms.json public/ansible/playbooks/ping.yml
+```
+
+The output comes from the state, so it shows the result of the last `apply`. Phase 4 makes
+this the regular inventory.
+
 ## Cloud image
 
 `images.tf` names one exact build of the Debian 13 cloud image and its SHA-512 checksum. The
