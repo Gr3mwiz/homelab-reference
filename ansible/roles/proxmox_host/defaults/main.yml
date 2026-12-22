@@ -20,3 +20,9 @@ proxmox_host_packages:
 # Do not enable it while an older kernel is pinned: the host would reboot on
 # every run.
 proxmox_host_reboot_allowed: false
+
+# Time zone (tz database name, see "timedatectl list-timezones").
+proxmox_host_timezone: Europe/Berlin
+
+# System locale, UTF-8 only.
+proxmox_host_locale: en_US.UTF-8

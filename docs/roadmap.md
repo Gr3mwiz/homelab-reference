@@ -51,7 +51,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] Ansible skeleton: `ansible.cfg`, inventory example
 - [x] Bootstrap playbook: automation user, SSH key, sudo
 - [x] Role `proxmox_host`: package repositories (no-subscription, deb822), updates, base packages
-- [ ] Role `proxmox_host`: time/NTP, locale, SSH hardening
+- [x] Role `proxmox_host`: time/NTP, locale, SSH hardening
 - [ ] Role `proxmox_host`: nested virtualization, optional IOMMU
 - [ ] Role `proxmox_host`: Proxmox firewall, notifications, SMART monitoring
 - [ ] Role `proxmox_host`: least-privilege API user, role and token for OpenTofu

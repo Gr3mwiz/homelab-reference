@@ -1,0 +1,67 @@
+---
+# SSH hardening: log in with keys only.
+#
+# Settings go into a drop-in file, so the packaged sshd_config stays untouched.
+# Debian includes sshd_config.d/*.conf at the top of sshd_config, and sshd uses
+# the first value it finds, so the drop-in wins.
+#
+# Way back if SSH login ever fails: the host's console or the shell in the web
+# UI. Both still accept the root password. Remove the drop-in there and run
+# "systemctl reload ssh".
+
+# "~" is the home directory of the login user, hence no become here.
+- name: Look for the SSH keys of the automation user
+  ansible.builtin.stat:
+    path: ~/.ssh/authorized_keys
+  become: false
+  register: _proxmox_host_ssh_keys
+
+- name: Stop if disabling password login would lock out the automation user
+  ansible.builtin.assert:
+    that:
+      - _proxmox_host_ssh_keys.stat.exists
+      - _proxmox_host_ssh_keys.stat.size > 0
+    fail_msg: No authorized SSH key found for the login user. Run bootstrap.yml first.
+    quiet: true
+
+- name: Write the SSH hardening settings
+  ansible.builtin.template:
+    src: sshd-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload sshd
+
+- name: Apply the SSH settings now
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the effective sshd configuration
+  ansible.builtin.command:
+    cmd: /usr/sbin/sshd -T
+  register: _proxmox_host_sshd_effective
+  changed_when: false
+  check_mode: false
+
+# Fails if another file sets a value earlier than the drop-in. Skipped in
+# check mode, where the drop-in has not been written yet.
+- name: Check that the hardening is effective
+  ansible.builtin.assert:
+    that:
+      # sshd -T prints prohibit-password under its old name.
+      - >-
+        'permitrootlogin without-password' in _proxmox_host_sshd_effective.stdout_lines
+        or 'permitrootlogin prohibit-password' in _proxmox_host_sshd_effective.stdout_lines
+      - "'passwordauthentication no' in _proxmox_host_sshd_effective.stdout_lines"
+      - "'kbdinteractiveauthentication no' in _proxmox_host_sshd_effective.stdout_lines"
+      - "'x11forwarding no' in _proxmox_host_sshd_effective.stdout_lines"
+    fail_msg: The drop-in is not effective. Check the order of settings in /etc/ssh/sshd_config.
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Close the current SSH connection
+  ansible.builtin.meta: reset_connection
+
+- name: Log in again with the new settings
+  ansible.builtin.ping:

@@ -1,6 +1,6 @@
 ---
-# Entry point of the proxmox_host role. Further task files (time, SSH
-# hardening, nested virtualization, ...) are added in later steps.
+# Entry point of the proxmox_host role. Further task files (nested
+# virtualization, firewall, ...) are added in later steps.
 # Each part has a tag, so it can be run or skipped on its own.
 
 - name: Configure package repositories
@@ -14,3 +14,15 @@
 - name: Install updates
   ansible.builtin.import_tasks: updates.yml
   tags: updates
+
+- name: Configure time zone and time synchronization
+  ansible.builtin.import_tasks: time.yml
+  tags: time
+
+- name: Configure the system locale
+  ansible.builtin.import_tasks: locale.yml
+  tags: locale
+
+- name: Harden SSH
+  ansible.builtin.import_tasks: ssh.yml
+  tags: ssh

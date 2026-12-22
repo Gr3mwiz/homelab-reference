@@ -111,8 +111,8 @@ uv run ansible-playbook playbooks/bootstrap.yml -k     # root login by password 
 ```
 
 A second run reports no changes. From then on, playbooks run without
-`-e ansible_user=root`. Root login over SSH stays possible for now; it is restricted
-to keys later by the SSH hardening in the `proxmox_host` role.
+`-e ansible_user=root`. Root login over SSH is restricted to keys by the SSH
+hardening in `site.yml`, so `-k` no longer works after that.
 
 Repository notes: only deb822 `.sources` files are handled, as written by the
 Proxmox VE 9 installer. If you already added a no-subscription repository under a
@@ -134,6 +134,9 @@ uv run ansible-playbook playbooks/site.yml
 | `repositories` | package repositories, see [Bootstrap](#bootstrap) |
 | `packages` | base packages from `proxmox_host_packages` |
 | `updates` | full upgrade (`dist`), then a check for a pending kernel reboot |
+| `time` | time zone (`proxmox_host_timezone`), chrony |
+| `locale` | system locale (`proxmox_host_locale`) |
+| `ssh` | SSH hardening: key-based login only, see below |
 
 Use `--tags` or `--skip-tags` to run only a part, e.g. `--skip-tags updates` to change
 the configuration without installing updates.
@@ -148,3 +151,9 @@ uv run ansible-playbook playbooks/site.yml --tags updates -e proxmox_host_reboot
 The host reboots only if a newer kernel is installed than the one running. Do not use
 this while an older kernel is pinned (`proxmox-boot-tool kernel pin`): the host would
 reboot on every run.
+
+**SSH hardening.** The role turns off password login over SSH and limits root to keys.
+It stops before changing anything if the automation user has no authorized key,
+validates the new settings before they are used, and logs in again afterwards to prove
+that access still works. The web UI and the local console are not affected and still
+accept passwords; use them if SSH access is ever lost.

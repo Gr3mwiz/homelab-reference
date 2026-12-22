@@ -1,0 +1,30 @@
+---
+# Time zone and time synchronization. Correct time matters for TLS
+# certificates, logs and later for the OpenStack services.
+
+- name: Read the current time zone
+  ansible.builtin.command:
+    cmd: timedatectl show --property=Timezone --value
+  register: _proxmox_host_timezone_current
+  changed_when: false
+  check_mode: false
+
+- name: Set the time zone
+  ansible.builtin.command:
+    cmd: "timedatectl set-timezone {{ proxmox_host_timezone }}"
+  when: _proxmox_host_timezone_current.stdout != proxmox_host_timezone
+  changed_when: true
+
+# chrony is the default on Proxmox VE and uses the Debian NTP pool.
+- name: Install chrony
+  ansible.builtin.apt:
+    name: chrony
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Start chrony and enable it at boot
+  ansible.builtin.service:
+    name: chrony
+    state: started
+    enabled: true
