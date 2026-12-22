@@ -46,7 +46,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] Private companion repository wired up (submodule, encrypted secrets)
 
 ## Phase 1 – Proxmox from scratch · `v0.2.0`
-- [ ] Docs: BIOS settings (VT-x, VT-d) and ISO installation with placeholder values
+- [x] Docs: BIOS settings (VT-x, VT-d) and ISO installation with placeholder values
 - [ ] Optional: `answer.toml.example` for the Proxmox automated installer
 - [x] Ansible skeleton: `ansible.cfg`, inventory example
 - [x] Bootstrap playbook: automation user, SSH key, sudo
@@ -56,7 +56,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [~] Role `proxmox_host`: Proxmox firewall, notifications, SMART monitoring
 - [x] Role `proxmox_host`: least-privilege API user, role and token for OpenTofu
 - [x] Idempotency proof (second run = no changes); no Molecule, see `ansible/README.md`
-- [ ] ADR-0001 Proxmox, ADR-0003 OpenStack deployment method; runbook "Fresh install to ready host"
+- [x] ADR-0001 Proxmox, ADR-0003 OpenStack deployment method; runbook ["Fresh install to ready host"](runbooks/fresh-install.md)
 
 ## Phase 2 – OpenTofu: VMs as code · `v0.3.0`
 - [ ] Provider configuration `bpg/proxmox`, variables, `*.tfvars.example`

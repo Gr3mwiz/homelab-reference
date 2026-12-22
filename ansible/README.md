@@ -1,7 +1,8 @@
 # Ansible
 
 Configuration management for the reference lab. Ansible configures what OpenTofu
-provisions, starting with the Proxmox VE host itself.
+provisions, starting with the Proxmox VE host itself. For the whole path from an empty disk
+to a configured host, see the [runbook](../docs/runbooks/fresh-install.md).
 
 ```
 ansible/
