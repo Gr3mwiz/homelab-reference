@@ -13,3 +13,9 @@
   ansible.builtin.service:
     name: ssh
     state: reloaded
+
+# Writes the boot menu; new kernel parameters take effect after a reboot.
+- name: Update GRUB
+  ansible.builtin.command:
+    cmd: update-grub
+  changed_when: true

@@ -137,6 +137,7 @@ uv run ansible-playbook playbooks/site.yml
 | `time` | time zone (`proxmox_host_timezone`), chrony |
 | `locale` | system locale (`proxmox_host_locale`) |
 | `ssh` | SSH hardening: key-based login only, see below |
+| `virtualization` | nested virtualization; IOMMU only if `proxmox_host_iommu_enabled` is set |
 
 Use `--tags` or `--skip-tags` to run only a part, e.g. `--skip-tags updates` to change
 the configuration without installing updates.
