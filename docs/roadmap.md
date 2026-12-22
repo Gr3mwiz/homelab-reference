@@ -45,9 +45,8 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] GitHub issues and milestones (one milestone per phase)
 - [x] Private companion repository wired up (submodule, encrypted secrets)
 
-## Phase 1 – Proxmox from scratch · `v0.2.0`
+## Phase 1 – Proxmox from scratch · `v0.2.0` · released
 - [x] Docs: BIOS settings (VT-x, VT-d) and ISO installation with placeholder values
-- [ ] Optional: `answer.toml.example` for the Proxmox automated installer
 - [x] Ansible skeleton: `ansible.cfg`, inventory example
 - [x] Bootstrap playbook: automation user, SSH key, sudo
 - [x] Role `proxmox_host`: package repositories (no-subscription, deb822), updates, base packages
@@ -99,6 +98,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [ ] Renovate, badges, changelog
 
 ## Ideas / backlog
+- Unattended Proxmox VE installation (`answer.toml.example`); moved out of phase 1, saves little with a single host
 - Secure AI in operations: self-hosted LLM in an isolated lab network, access control, secrets handling for AI agents
 - Reusable AI-assistant configurations for IaC repositories (e.g. `CLAUDE.md` template, review skills)
 - Write-up: "Building a homelab with an AI pair programmer"

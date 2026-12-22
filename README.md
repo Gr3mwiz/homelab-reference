@@ -15,8 +15,9 @@ explainable.
 
 ## Status
 
-Phase 0 (foundation: repository rules, quality gates, secrets tooling) is complete and
-released as `v0.1.0`. Next up: Phase 1 – Proxmox from scratch. Nothing is deployable yet.
+Phase 1 (Proxmox from scratch) is complete and released as `v0.2.0`: Ansible turns a fresh
+Proxmox VE installation into a hardened, monitored host, ready for OpenTofu. Next up:
+Phase 2 – VMs as code with OpenTofu.
 See the [roadmap](docs/roadmap.md) for the phases, and the
 [milestones](https://github.com/Gr3mwiz/homelab-reference/milestones) for open work.
 
@@ -68,8 +69,11 @@ pinned versions in `.venv` are used instead of anything installed system-wide.
 
 ## Getting started
 
-Not yet available. Prerequisites and a quickstart will be added once the first
-modules and roles exist.
+Follow the runbook [Fresh install to ready host](docs/runbooks/fresh-install.md): from an
+empty disk to a Proxmox VE host configured by Ansible. Details on inventory, playbooks and
+the `proxmox_host` role are in [`ansible/README.md`](ansible/README.md).
+
+VMs with OpenTofu follow in phase 2.
 
 ## How this was built
 
