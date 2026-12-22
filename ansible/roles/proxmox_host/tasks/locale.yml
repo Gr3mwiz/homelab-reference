@@ -1,0 +1,25 @@
+---
+# System language. English keeps log and error messages searchable.
+
+- name: Enable the locale in locale.gen
+  ansible.builtin.lineinfile:
+    path: /etc/locale.gen
+    regexp: '^#?\s*{{ proxmox_host_locale | regex_escape }} UTF-8\s*$'
+    line: "{{ proxmox_host_locale }} UTF-8"
+  notify: Generate locales
+
+- name: Generate the locale before it is used
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the current system locale
+  ansible.builtin.command:
+    cmd: localectl status
+  register: _proxmox_host_locale_current
+  changed_when: false
+  check_mode: false
+
+- name: Set the system locale
+  ansible.builtin.command:
+    cmd: "localectl set-locale LANG={{ proxmox_host_locale }}"
+  when: ('LANG=' ~ proxmox_host_locale) not in _proxmox_host_locale_current.stdout.split()
+  changed_when: true

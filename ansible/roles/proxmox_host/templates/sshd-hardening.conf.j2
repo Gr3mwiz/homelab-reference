@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+
+# Keys only. Root keeps key-based login because Proxmox VE uses root SSH
+# between cluster nodes.
+PermitRootLogin prohibit-password
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+
+# Not needed on a server without a graphical interface.
+X11Forwarding no

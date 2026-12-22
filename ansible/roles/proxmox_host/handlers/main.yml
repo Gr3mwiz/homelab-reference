@@ -2,3 +2,14 @@
 - name: Update apt cache
   ansible.builtin.apt:
     update_cache: true
+
+- name: Generate locales
+  ansible.builtin.command:
+    cmd: locale-gen
+  changed_when: true
+
+# Reload keeps existing sessions open.
+- name: Reload sshd
+  ansible.builtin.service:
+    name: ssh
+    state: reloaded
