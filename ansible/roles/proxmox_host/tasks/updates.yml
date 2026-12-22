@@ -1,0 +1,51 @@
+---
+# System updates for a Proxmox VE host.
+#
+# Proxmox VE needs a full upgrade ("dist"): its updates may add or replace
+# packages, which a plain "apt upgrade" holds back, leaving a mixed state.
+# Configuration files changed locally are kept (default of the apt module).
+#
+# A new kernel only takes effect after a reboot, and a reboot stops all VMs.
+# So the role reports a pending reboot and only reboots when allowed to.
+
+- name: Install all available updates
+  ansible.builtin.apt:
+    upgrade: dist
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Read the running kernel version
+  ansible.builtin.command:
+    cmd: uname -r
+  register: _proxmox_host_kernel_running
+  changed_when: false
+  check_mode: false
+
+# linux-version (package linux-base) sorts kernel versions correctly,
+# e.g. 7.0.10 after 7.0.9.
+- name: Find the newest installed kernel version
+  ansible.builtin.shell:
+    cmd: set -o pipefail; linux-version list | linux-version sort | tail -n 1
+    executable: /bin/bash
+  register: _proxmox_host_kernel_newest
+  changed_when: false
+  check_mode: false
+
+- name: Report a pending reboot
+  ansible.builtin.debug:
+    msg: >-
+      Reboot required: running kernel {{ _proxmox_host_kernel_running.stdout }},
+      newest installed kernel {{ _proxmox_host_kernel_newest.stdout }}.
+      Reboot at a convenient time or run again with
+      -e proxmox_host_reboot_allowed=true.
+  when:
+    - _proxmox_host_kernel_running.stdout != _proxmox_host_kernel_newest.stdout
+    - not proxmox_host_reboot_allowed | bool
+
+- name: Reboot into the new kernel
+  ansible.builtin.reboot:
+    msg: Reboot by Ansible to activate a new kernel
+    reboot_timeout: 900
+  when:
+    - _proxmox_host_kernel_running.stdout != _proxmox_host_kernel_newest.stdout
+    - proxmox_host_reboot_allowed | bool

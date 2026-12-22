@@ -6,3 +6,17 @@ proxmox_host_debian_suite: trixie
 # Empty = no Ceph repository is configured. The lab does not run Ceph, so the
 # enterprise Ceph repository is only disabled.
 proxmox_host_ceph_release: ""
+
+# Admin tools installed on the host. tmux keeps long-running commands alive
+# when the SSH connection drops.
+proxmox_host_packages:
+  - curl
+  - htop
+  - tmux
+  - vim
+
+# Allow the role to reboot the host when a newer kernel is installed than the
+# one running. Off by default because a reboot stops all VMs on the host.
+# Do not enable it while an older kernel is pinned: the host would reboot on
+# every run.
+proxmox_host_reboot_allowed: false
