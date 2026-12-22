@@ -42,6 +42,10 @@ proxmox_host_management_networks: []
 # System disk whose SMART health is checked on every run.
 proxmox_host_smart_device: /dev/nvme0
 
+# Storage for cloud images and cloud-init files. Must be a directory storage;
+# "local" exists on every installation.
+proxmox_host_image_storage: local
+
 # API access for OpenTofu: user, role and token. The full token ID is
 # "<user>!<token name>".
 proxmox_host_api_user: opentofu@pve

@@ -141,6 +141,7 @@ uv run ansible-playbook playbooks/site.yml
 | `virtualization` | nested virtualization; IOMMU only if `proxmox_host_iommu_enabled` is set |
 | `smart` | drive health monitoring (smartd) |
 | `firewall` | Proxmox VE firewall, see below |
+| `storage` | allow cloud images and snippets on `proxmox_host_image_storage`, install the cloud-init file for all VMs |
 | `api_user` | user, role and token for OpenTofu, see [API access](#api-access-for-opentofu) |
 | `notifications` | e-mail notifications, only if `proxmox_host_smtp_server` is set, see [Notifications](#notifications) |
 

@@ -5,14 +5,14 @@ environments/lab/   the lab: provider configuration and everything that is creat
 modules/            reusable modules (follow in phase 2)
 ```
 
-OpenTofu is started in an environment, never in a module. At the moment `lab` only reads
-the version of Proxmox VE, which proves that address, certificate and API token work.
+OpenTofu is started in an environment, never in a module. At the moment `lab` reads
+the version of Proxmox VE as a connection check and downloads the cloud image for the VMs.
 
 ## What it needs
 
 | What | Where it comes from |
 |---|---|
-| Address of the API | `*.tfvars` file in the private repository, see `environments/lab/terraform.tfvars.example` |
+| Address of the API and name of the node | `*.tfvars` file in the private repository, see `environments/lab/terraform.tfvars.example` |
 | API token | environment variable `PROXMOX_VE_API_TOKEN`, from `secrets/proxmox-api-token.sops.yaml`. Created by the `proxmox_host` role, see [`ansible/README.md`](../ansible/README.md#api-access-for-opentofu) |
 | CA certificate of the host | file in the private repository, found through `SSL_CERT_DIR` |
 | State | `tofu/state/lab.tfstate` in the private repository, encrypted, see [ADR-0005](../docs/adr/0005-encrypted-state-in-the-private-repository.md) |
@@ -63,6 +63,21 @@ only reads. `apply` shows the plan and asks before it changes anything.
 **After every `apply`, commit and push the state**, and run `git pull` before you start.
 The state changes with every `apply`, even if nothing changed on the host.
 
+## Cloud image
+
+`images.tf` names one exact build of the Debian 13 cloud image and its SHA-512 checksum. The
+host downloads it itself and rejects it if the checksum is wrong. `latest` is not used: its
+content changes, so two runs could give two different results.
+
+VMs copy their disk from this image. There is no template VM, which would be one more object
+to maintain. The host needs the `storage` part of the `proxmox_host` role first, see
+[`ansible/README.md`](../ansible/README.md#host-configuration).
+
+To update, choose a build from <https://cloud.debian.org/images/cloud/trixie/>, take the
+checksum of `debian-13-genericcloud-amd64-<build>.qcow2` from its `SHA512SUMS`, and change
+both values together. OpenTofu then replaces the file; existing disks are copies and are not
+affected. Updates inside a running VM come from `apt`, not from a new image.
+
 ## Provider version
 
 `versions.tf` allows a range, `.terraform.lock.hcl` pins the exact version with its
@@ -85,6 +100,7 @@ first; before version 1.0, minor releases contain breaking changes.
 | `certificate signed by unknown authority` | CA certificate is missing in `tofu/ca`, or the host was reinstalled and has a new one |
 | `HTTP 401` | token is wrong or was rotated |
 | `must provide either username and password, an API token, or a ticket` | `tofu` started directly instead of through `scripts/tofu-lab.sh` |
+| `storage 'local' is not configured for content-type 'import'` | run the Ansible role with `--tags storage` |
 | `Backend initialization required` | run `init` first |
 | `decryption failed for all provided methods` | wrong passphrase, or the state was damaged |
 | `encountered unencrypted payload` | the state file is not encrypted; do not commit it |

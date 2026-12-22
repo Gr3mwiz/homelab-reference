@@ -38,6 +38,10 @@
   ansible.builtin.import_tasks: firewall.yml
   tags: firewall
 
+- name: Prepare the storage for cloud images
+  ansible.builtin.import_tasks: storage.yml
+  tags: storage
+
 - name: Configure API access for OpenTofu
   ansible.builtin.import_tasks: api_user.yml
   tags: api_user
