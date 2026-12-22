@@ -1,0 +1,4 @@
+# Placeholder values only. Copy to your private repository as tofu/lab.tfvars.
+# No secrets in this file: the API token comes from the environment.
+
+proxmox_endpoint = "https://192.0.2.10:8006/"

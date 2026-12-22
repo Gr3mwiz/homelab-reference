@@ -56,6 +56,13 @@ jobs:
           SKIP: gitleaks
         run: uv run --frozen pre-commit run --all-files --show-diff-on-failure
 
+      # Also downloads the provider and compares it with the committed lock file.
+      # No API access needed: validate only checks the code.
+      - name: Validate OpenTofu configuration
+        run: |
+          tofu -chdir=tofu/environments/lab init -backend=false -input=false -lockfile=readonly
+          tofu -chdir=tofu/environments/lab validate
+
       - name: Scan full git history for secrets
         run: gitleaks git --redact --no-banner --verbose
 
