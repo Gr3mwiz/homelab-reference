@@ -11,6 +11,7 @@ module "vm" {
   cores        = each.value.cores
   memory_mb    = each.value.memory_mb
   disk_size_gb = each.value.disk_size_gb
-  ipv4_address = each.value.ipv4_address
-  ipv4_gateway = each.value.ipv4_gateway
+
+  network_interfaces = each.value.network_interfaces
+  dns_servers        = each.value.dns_servers
 }

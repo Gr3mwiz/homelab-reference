@@ -59,27 +59,53 @@ variable "datastore_id" {
   default     = "local-lvm"
 }
 
-variable "bridge" {
-  description = "Bridge of the host the VM is connected to."
-  type        = string
-  default     = "vmbr0"
-}
-
-variable "ipv4_address" {
-  description = "Address with prefix length, e.g. 192.0.2.50/24, or \"dhcp\"."
-  type        = string
-  default     = "dhcp"
+variable "network_interfaces" {
+  description = "Network cards of the VM, in order: the first one is eth0. Exactly one of them has the default gateway."
+  type = list(object({
+    # Bridge of the host this card is connected to, e.g. vmbr1.
+    bridge = string
+    # Address with prefix length, e.g. 198.51.100.10/24.
+    ipv4_address = string
+    ipv4_gateway = optional(string)
+    # Only needed if another device recognizes the VM by its MAC address. It then
+    # stays the same when the VM is created again.
+    mac_address = optional(string)
+  }))
 
   validation {
-    condition     = var.ipv4_address == "dhcp" || can(cidrhost(var.ipv4_address, 0))
-    error_message = "Use the form 192.0.2.50/24, or dhcp."
+    condition     = alltrue([for nic in var.network_interfaces : can(cidrhost(nic.ipv4_address, 0))])
+    error_message = "ipv4_address: use the form 198.51.100.10/24."
+  }
+
+  validation {
+    condition     = length([for nic in var.network_interfaces : nic if nic.ipv4_gateway != null]) == 1
+    error_message = "Set ipv4_gateway on exactly one network card."
+  }
+
+  validation {
+    condition = alltrue([
+      for nic in var.network_interfaces :
+      try(cidrhost(nic.ipv4_address, 0) == cidrhost("${nic.ipv4_gateway}/${split("/", nic.ipv4_address)[1]}", 0), false)
+      if nic.ipv4_gateway != null
+    ])
+    error_message = "ipv4_gateway must be an address in the same network as ipv4_address."
+  }
+
+  # The second digit is even for addresses of a single device. Odd ones are for
+  # groups of devices, and Proxmox VE rejects them.
+  validation {
+    condition = alltrue([
+      for nic in var.network_interfaces : can(regex("^[0-9A-Fa-f][02468ACEace](:[0-9A-Fa-f]{2}){5}$", nic.mac_address))
+      if nic.mac_address != null
+    ])
+    error_message = "mac_address: six pairs of hexadecimal digits separated by colons, the second digit must be even."
   }
 }
 
-variable "ipv4_gateway" {
-  description = "Default gateway. Required with a fixed address, not allowed with dhcp."
-  type        = string
-  default     = null
+variable "dns_servers" {
+  description = "DNS servers of the VM. Empty = the ones of the host."
+  type        = list(string)
+  default     = []
 }
 
 variable "username" {
