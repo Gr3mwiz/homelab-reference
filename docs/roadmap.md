@@ -61,7 +61,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] Provider configuration `bpg/proxmox`, variables, `*.tfvars.example`; see [`tofu/README.md`](../tofu/README.md)
 - [x] State strategy: [ADR-0005](adr/0005-encrypted-state-in-the-private-repository.md)
 - [x] Cloud image and cloud-init file for all VMs (image reference instead of a template VM)
-- [ ] Module `modules/vm` and a first test VM
+- [x] Module `modules/vm` and a first test VM
 - [ ] Outputs for the Ansible inventory
 
 ## Phase 3 – Networking · `v0.4.0`

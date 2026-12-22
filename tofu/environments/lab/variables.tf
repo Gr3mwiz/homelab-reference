@@ -13,6 +13,23 @@ variable "proxmox_node" {
   type        = string
 }
 
+variable "ssh_public_keys" {
+  description = "SSH public keys that may log in to the VMs. Public keys only."
+  type        = list(string)
+}
+
+variable "vms" {
+  description = "VMs of the lab, by name. The addresses are real values, so the list lives in the private repository."
+  type = map(object({
+    cores        = optional(number, 2)
+    memory_mb    = optional(number, 2048)
+    disk_size_gb = optional(number, 10)
+    ipv4_address = optional(string, "dhcp")
+    ipv4_gateway = optional(string)
+  }))
+  default = {}
+}
+
 # The next two have no default on purpose: without them OpenTofu stops, instead
 # of creating a state in the wrong place. scripts/tofu-lab.sh sets both.
 variable "state_path" {
