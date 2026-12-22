@@ -1,7 +1,7 @@
 ---
 # SMART monitoring: drives report their own health. smartd checks all drives
 # regularly and mails root on problems; Debian's default configuration already
-# does that. Where those mails go is part of the notification setup (later step).
+# does that. notifications.yml decides where those mails go.
 
 - name: Install smartmontools
   ansible.builtin.apt:

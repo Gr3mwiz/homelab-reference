@@ -142,6 +142,7 @@ uv run ansible-playbook playbooks/site.yml
 | `smart` | drive health monitoring (smartd) |
 | `firewall` | Proxmox VE firewall, see below |
 | `api_user` | user, role and token for OpenTofu, see [API access](#api-access-for-opentofu) |
+| `notifications` | e-mail notifications, only if `proxmox_host_smtp_server` is set, see [Notifications](#notifications) |
 
 Use `--tags` or `--skip-tags` to run only a part, e.g. `--skip-tags updates` to change
 the configuration without installing updates.
@@ -169,6 +170,41 @@ inventory. The role refuses to start if the control node is outside these networ
 While activating new rules, a timer on the host restores the previous configuration
 after three minutes unless a new SSH login and the web UI port work. Changes made in
 the web UI under Datacenter → Firewall are overwritten by the next run.
+
+## Notifications
+
+With `proxmox_host_smtp_server` set, Proxmox VE sends all notifications by e-mail: failed
+backups, available updates, and mails from local services such as SMART warnings. The host
+only connects outwards to the mail provider; nothing has to be opened to the internet.
+
+Server and user name go into the normal inventory (see
+`inventory/group_vars/all.yml.example`). The password goes into an encrypted file next to
+it, which Ansible decrypts in memory:
+
+```sh
+sops inventory/group_vars/proxmox_hosts.sops.yaml
+```
+
+```yaml
+proxmox_host_smtp_password: the-app-password
+```
+
+Use an app password that is valid for this host only, if the provider offers it. It can be
+revoked without touching the account. On the host, Proxmox VE stores it in plain text in
+`/etc/pve/priv/notifications.cfg`, readable by root only.
+
+After every change the role sends a test e-mail. If that fails, it restores the previous
+settings. The role replaces the whole notification configuration, so targets and matchers
+added in the web UI are removed on the next run.
+
+To test the path of a SMART warning, send a mail to root on the host:
+
+```sh
+printf 'Subject: test\n\nMail to root\n' | sudo sendmail root
+```
+
+One limit: Proxmox VE does not retry. A notification sent while the internet connection is
+down is lost.
 
 ## Idempotency check
 

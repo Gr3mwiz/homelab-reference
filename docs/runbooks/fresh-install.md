@@ -141,6 +141,8 @@ Set these variables in the inventory first:
 
 - `proxmox_host_management_networks`: must contain the control node
 - `proxmox_host_api_token_file`: where the encrypted API token is stored
+- optional, for notifications by e-mail: `proxmox_host_smtp_server`, see
+  [`ansible/README.md`](../../ansible/README.md#notifications)
 
 ```sh
 uv run ansible-playbook playbooks/site.yml --check

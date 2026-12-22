@@ -1,6 +1,5 @@
 ---
-# Entry point of the proxmox_host role. Further task files
-# (notifications, ...) are added in later steps.
+# Entry point of the proxmox_host role.
 # Each part has a tag, so it can be run or skipped on its own.
 
 - name: Configure package repositories
@@ -42,3 +41,8 @@
 - name: Configure API access for OpenTofu
   ansible.builtin.import_tasks: api_user.yml
   tags: api_user
+
+- name: Configure notifications by e-mail
+  ansible.builtin.import_tasks: notifications.yml
+  when: proxmox_host_smtp_server | length > 0
+  tags: notifications

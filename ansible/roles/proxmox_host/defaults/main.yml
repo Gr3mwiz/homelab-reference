@@ -87,3 +87,15 @@ proxmox_host_api_token_file: ""
 
 # Replace the token with a new one. Only for a single run, with -e.
 proxmox_host_api_token_rotate: false
+
+# E-mail account for notifications. Empty server = notifications stay as they are.
+proxmox_host_smtp_server: ""
+# 587 with starttls or 465 with tls, depending on the provider.
+proxmox_host_smtp_port: 587
+proxmox_host_smtp_mode: starttls
+proxmox_host_smtp_username: ""
+# Secret: set it in a SOPS-encrypted file, never here.
+proxmox_host_smtp_password: ""
+# Many providers only accept the address of the account as sender.
+proxmox_host_smtp_from: "{{ proxmox_host_smtp_username }}"
+proxmox_host_smtp_recipients: ["{{ proxmox_host_smtp_username }}"]
