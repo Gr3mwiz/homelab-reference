@@ -52,6 +52,9 @@ ansible/inventory/**
 .vault_pass*
 vault-password*
 
+# SOPS files: encrypted, but they belong in the private repository only
+*.sops.yaml
+
 # Keys and certificates
 *.pem
 *.key

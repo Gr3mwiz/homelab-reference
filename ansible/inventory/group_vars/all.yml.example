@@ -15,3 +15,7 @@ bootstrap_authorized_keys:
 # Must contain the control node, otherwise the firewall is not enabled.
 proxmox_host_management_networks:
   - 192.0.2.0/24
+
+# Where the API token for OpenTofu is stored, encrypted with SOPS. Needs a
+# .sops.yaml with your age keys in the same or a parent directory.
+proxmox_host_api_token_file: "{{ inventory_dir }}/../secrets/proxmox-api-token.sops.yaml"

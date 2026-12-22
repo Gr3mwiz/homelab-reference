@@ -41,6 +41,7 @@ and `.mise.toml`):
 
 ```sh
 uv sync
+uv run ansible-galaxy collection install -r ansible/requirements.yml -p ansible/collections
 uv run pre-commit install
 uv run pre-commit run --all-files   # optional: check the whole tree
 ```

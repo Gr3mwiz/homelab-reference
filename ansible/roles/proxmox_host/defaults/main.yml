@@ -41,3 +41,49 @@ proxmox_host_management_networks: []
 
 # System disk whose SMART health is checked on every run.
 proxmox_host_smart_device: /dev/nvme0
+
+# API access for OpenTofu: user, role and token. The full token ID is
+# "<user>!<token name>".
+proxmox_host_api_user: opentofu@pve
+proxmox_host_api_role: OpenTofu
+proxmox_host_api_token_name: provider
+
+# Privileges of the role; the reasons are in ansible/README.md.
+proxmox_host_api_privileges:
+  - Datastore.Allocate
+  - Datastore.AllocateSpace
+  - Datastore.AllocateTemplate
+  - Datastore.Audit
+  - SDN.Use
+  - Sys.AccessNetwork
+  - Sys.Audit
+  - VM.Allocate
+  - VM.Audit
+  - VM.Clone
+  - VM.Config.CDROM
+  - VM.Config.CPU
+  - VM.Config.Cloudinit
+  - VM.Config.Disk
+  - VM.Config.HWType
+  - VM.Config.Memory
+  - VM.Config.Network
+  - VM.Config.Options
+  - VM.GuestAgent.Audit
+  - VM.PowerMgmt
+
+# Paths the role applies to, including everything below them. Storage is listed
+# one by one: on "/storage" itself, Datastore.Allocate could add new storages.
+# "localnetwork" stands for the bridges of the host.
+proxmox_host_api_paths:
+  - /nodes
+  - /sdn/zones/localnetwork
+  - /storage/local
+  - /storage/local-lvm
+  - /vms
+
+# File on the control node for the SOPS-encrypted token, ending in .sops.yaml.
+# Required; set it in the inventory. The file belongs in the private repository.
+proxmox_host_api_token_file: ""
+
+# Replace the token with a new one. Only for a single run, with -e.
+proxmox_host_api_token_rotate: false

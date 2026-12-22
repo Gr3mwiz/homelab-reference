@@ -39,6 +39,10 @@ jobs:
       - name: Install Python tooling from uv.lock
         run: uv sync --frozen
 
+      # ansible-lint checks the arguments of collection modules, so it needs them.
+      - name: Install Ansible collections from requirements.yml
+        run: uv run --frozen ansible-galaxy collection install -r ansible/requirements.yml -p ansible/collections
+
       - name: Cache pre-commit environments
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
