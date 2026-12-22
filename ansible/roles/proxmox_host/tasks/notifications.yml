@@ -1,0 +1,92 @@
+---
+# Notifications by e-mail: Proxmox VE sends every notification through an SMTP
+# account. That includes mails from local services to root, e.g. smartd warnings,
+# because Proxmox VE feeds them into its notification system.
+#
+# Skipped while proxmox_host_smtp_server is empty.
+#
+# The role writes the two configuration files as a whole. The API would work as
+# well, but its command line tool takes the password as an argument, where every
+# local user can see it, and never returns it, so a changed password would go
+# unnoticed.
+
+- name: Check the e-mail settings
+  ansible.builtin.assert:
+    that:
+      - proxmox_host_smtp_username | length > 0
+      - proxmox_host_smtp_password | length > 0
+      - proxmox_host_smtp_recipients | length > 0
+    fail_msg: >-
+      Set proxmox_host_smtp_username, proxmox_host_smtp_password and
+      proxmox_host_smtp_recipients in the inventory.
+    quiet: true
+
+# The files do not exist until the first change.
+- name: Read the current notification settings
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop:
+    - /etc/pve/priv/notifications.cfg
+    - /etc/pve/notifications.cfg
+  register: _proxmox_host_notifications_current
+  failed_when: false
+  no_log: true
+
+- name: Compare them with the desired settings
+  ansible.builtin.set_fact:
+    _proxmox_host_notifications_old:
+      - "{{ _proxmox_host_notifications_current.results[0].content | default('') | b64decode | trim }}"
+      - "{{ _proxmox_host_notifications_current.results[1].content | default('') | b64decode | trim }}"
+    _proxmox_host_notifications_new:
+      - "{{ lookup('ansible.builtin.template', 'notifications-priv.cfg.j2') | trim }}"
+      - "{{ lookup('ansible.builtin.template', 'notifications.cfg.j2') | trim }}"
+  no_log: true
+
+- name: Activate the new notification settings
+  when:
+    - _proxmox_host_notifications_old != _proxmox_host_notifications_new
+    - not ansible_check_mode
+  block:
+    # Via stdin: no password in the process list and no temporary file. dd,
+    # because /etc/pve does not support the file permissions copy would set.
+    - name: Write the notification settings
+      ansible.builtin.command:
+        cmd: "dd of={{ item.path }} status=none"
+        stdin: "{{ item.content }}"
+      loop:
+        - path: /etc/pve/priv/notifications.cfg
+          content: "{{ _proxmox_host_notifications_new[0] }}"
+        - path: /etc/pve/notifications.cfg
+          content: "{{ _proxmox_host_notifications_new[1] }}"
+      loop_control:
+        label: "{{ item.path }}"
+      changed_when: true
+      no_log: true
+
+    - name: Send a test e-mail
+      ansible.builtin.command:
+        cmd: pvesh create /cluster/notifications/targets/smtp/test
+      changed_when: false
+
+  rescue:
+    # Back to the old state, so the next run tries again.
+    - name: Restore the previous notification settings
+      ansible.builtin.command:
+        cmd: "dd of={{ item.path }} status=none"
+        stdin: "{{ item.content }}"
+      loop:
+        - path: /etc/pve/notifications.cfg
+          content: "{{ _proxmox_host_notifications_old[1] }}"
+        - path: /etc/pve/priv/notifications.cfg
+          content: "{{ _proxmox_host_notifications_old[0] }}"
+      loop_control:
+        label: "{{ item.path }}"
+      changed_when: true
+      no_log: true
+
+    - name: Stop because the test e-mail could not be sent
+      ansible.builtin.fail:
+        msg: >-
+          The new settings do not work, see the error above. The previous ones are
+          active again. Check server, user name, password and whether the provider
+          allows sending from external programs.

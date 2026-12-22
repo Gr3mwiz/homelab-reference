@@ -1,0 +1,16 @@
+smtp: smtp
+	server {{ proxmox_host_smtp_server }}
+	port {{ proxmox_host_smtp_port }}
+	mode {{ proxmox_host_smtp_mode }}
+	username {{ proxmox_host_smtp_username }}
+	from-address {{ proxmox_host_smtp_from }}
+{% for recipient in proxmox_host_smtp_recipients %}
+	mailto {{ recipient }}
+{% endfor %}
+	author Proxmox VE {{ inventory_hostname }}
+	comment Managed by Ansible (role proxmox_host)
+
+matcher: default-matcher
+	mode all
+	target smtp
+	comment Send all notifications by e-mail. Managed by Ansible (role proxmox_host)

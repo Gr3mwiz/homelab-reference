@@ -19,3 +19,8 @@ proxmox_host_management_networks:
 # Where the API token for OpenTofu is stored, encrypted with SOPS. Needs a
 # .sops.yaml with your age keys in the same or a parent directory.
 proxmox_host_api_token_file: "{{ inventory_dir }}/../secrets/proxmox-api-token.sops.yaml"
+
+# E-mail account the Proxmox VE hosts send notifications with. The password goes
+# into group_vars/proxmox_hosts.sops.yaml, encrypted, see ansible/README.md.
+proxmox_host_smtp_server: smtp.lab.example
+proxmox_host_smtp_username: admin@lab.example
