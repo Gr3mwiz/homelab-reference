@@ -64,7 +64,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] Module `modules/vm` and a first test VM
 - [x] Outputs for the Ansible inventory
 
-## Phase 3 – Networking · `v0.4.0`
+## Phase 3 – Networking · `v0.4.0` · released
 - [x] [Network plan](network.md) with documentation IP ranges (diagram), [ADR-0006](adr/0006-router-vm-with-debian-and-nftables.md)
 - [x] Role `proxmox_host`: internal bridges (lab network, OpenStack provider network)
 - [x] Router/firewall VM (Debian and nftables), role `router`, tests from a lab VM; runbook ["Rebuild the router VM"](runbooks/rebuild-router.md)
