@@ -77,6 +77,7 @@ Everything is denied unless a row allows it. Replies to allowed connections alwa
 | Lab | `rt01` | DNS and ping |
 | Upstream | `rt01` | SSH and ping |
 | Upstream | Lab | No direct access, see below |
+| Lab VM | Another lab VM | Only ping and the ports opened for it, enforced by the VM itself |
 | `rt01` | Lab, upstream, internet | Yes: jump host, DNS forwarding, updates |
 
 - **Order matters.** To the router, the upstream network is just another destination on the
@@ -84,6 +85,8 @@ Everything is denied unless a row allows it. Replies to allowed connections alwa
   allows the internet.
 - **NAT is not the protection.** It only makes replies find their way back, because the
   upstream router does not know the lab network. The separation comes from the filter rules.
+- **Between lab VMs,** the traffic never reaches `rt01`. Every VM therefore has its own firewall,
+  see [`ansible/README.md`](../ansible/README.md#all-vms).
 - **What the rules cannot see:** the public address of the upstream router is part of the
   internet. If that router offers a service on this address to its own network as well, the lab
   can reach it there. Keep remote access and port forwardings on it off, or protected.
