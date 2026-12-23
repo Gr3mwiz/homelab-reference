@@ -15,9 +15,10 @@ explainable.
 
 ## Status
 
-Phase 2 (VMs as code) is complete and released as `v0.3.0`: Ansible turns a fresh Proxmox VE
-installation into a hardened, monitored host, and OpenTofu creates Debian VMs on it and hands
-them over to Ansible. Next up: Phase 3 – a separate lab network behind a router VM.
+Phase 3 (networking) is complete and released as `v0.4.0`: lab VMs live in their own network
+behind a router VM with Debian and nftables. They reach the internet, but not the network the
+Proxmox VE host is connected to, and the blocked paths are tested. Bridges, router VM and rules
+are created by OpenTofu and Ansible. Next up: Phase 4 – a baseline configuration for all VMs.
 See the [roadmap](docs/roadmap.md) for the phases, and the
 [milestones](https://github.com/Gr3mwiz/homelab-reference/milestones) for open work.
 
@@ -74,7 +75,8 @@ empty disk to a Proxmox VE host configured by Ansible. Details on inventory, pla
 the `proxmox_host` role are in [`ansible/README.md`](ansible/README.md).
 
 Then create VMs with OpenTofu: connection to the host, encrypted state, cloud image and the
-VM module are described in [`tofu/README.md`](tofu/README.md).
+VM module are described in [`tofu/README.md`](tofu/README.md). The first VM is the router: see
+the [network plan](docs/network.md) and the [`router` role](ansible/README.md#router).
 
 ## How this was built
 
