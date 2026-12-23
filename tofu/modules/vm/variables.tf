@@ -64,8 +64,9 @@ variable "network_interfaces" {
   type = list(object({
     # Bridge of the host this card is connected to, e.g. vmbr1.
     bridge = string
-    # Address with prefix length, e.g. 198.51.100.10/24.
-    ipv4_address = string
+    # Address with prefix length, e.g. 198.51.100.10/24. Null = the card is
+    # connected, but the VM has no address on it.
+    ipv4_address = optional(string)
     ipv4_gateway = optional(string)
     # Only needed if another device recognizes the VM by its MAC address. It then
     # stays the same when the VM is created again.
@@ -73,8 +74,22 @@ variable "network_interfaces" {
   }))
 
   validation {
-    condition     = alltrue([for nic in var.network_interfaces : can(cidrhost(nic.ipv4_address, 0))])
+    condition     = alltrue([for nic in var.network_interfaces : can(cidrhost(nic.ipv4_address, 0)) if nic.ipv4_address != null])
     error_message = "ipv4_address: use the form 198.51.100.10/24."
+  }
+
+  validation {
+    condition     = try(var.network_interfaces[0].ipv4_address != null, false)
+    error_message = "The first network card needs an ipv4_address: Ansible connects to it."
+  }
+
+  # Addresses are matched to the cards by position, see main.tf.
+  validation {
+    condition = alltrue([
+      for i, nic in var.network_interfaces : var.network_interfaces[i - 1].ipv4_address != null
+      if i > 0 && nic.ipv4_address != null
+    ])
+    error_message = "Network cards without an ipv4_address must be at the end of the list."
   }
 
   validation {

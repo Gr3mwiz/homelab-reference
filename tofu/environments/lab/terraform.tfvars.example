@@ -28,4 +28,19 @@ vms = {
     dns_servers = ["198.51.100.1"]
     jump_host   = "rt01"
   }
+  # OpenStack, all services in one VM.
+  os-aio01 = {
+    cores        = 8
+    cpu_type     = "host" # its instances are VMs inside this VM
+    memory_mb    = 16384
+    disk_size_gb = 150
+    groups       = ["openstack"]
+    network_interfaces = [
+      { bridge = "vmbr1", ipv4_address = "198.51.100.20/24", ipv4_gateway = "198.51.100.1" },
+      # Provider network. No address: OpenStack takes over this card.
+      { bridge = "vmbr2" },
+    ]
+    dns_servers = ["198.51.100.1"]
+    jump_host   = "rt01"
+  }
 }
