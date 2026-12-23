@@ -51,7 +51,7 @@ variables connect them, for example in the private repository's `.mise.toml`:
 ```toml
 [env]
 ANSIBLE_CONFIG = "{{config_root}}/public/ansible/ansible.cfg"
-ANSIBLE_INVENTORY = "{{config_root}}/inventory/hosts.yml"
+ANSIBLE_INVENTORY = "{{config_root}}/inventory"
 ```
 
 `ANSIBLE_CONFIG` is needed because Ansible only finds `ansible.cfg` on its own in the
@@ -62,6 +62,26 @@ overrides the default inventory. Ansible then runs from the submodule's pinned t
 ```sh
 uv run --project public ansible-playbook public/ansible/playbooks/ping.yml
 ```
+
+`ANSIBLE_INVENTORY` names the directory, not a file, so Ansible reads every inventory in it
+and merges them:
+
+| File | Content | Written by |
+|---|---|---|
+| `hosts.yml` | the Proxmox VE hosts | hand |
+| `vms.json` | the VMs, with address, user, groups and jump host | `scripts/tofu-lab.sh`, after every `apply` and `destroy` |
+| `group_vars/` | variables per group | hand |
+
+Never edit `vms.json`: the next `apply` overwrites it. Change the VM in `tofu/lab.tfvars`
+instead. The file is committed together with the state. Ansible could also ask OpenTofu on every
+run, but then each playbook would have to decrypt the state first. To see the result:
+
+```sh
+uv run --project public ansible-inventory --graph
+```
+
+**A playbook reaches everything it names.** `site.yml` configures the Proxmox VE hosts and
+the router. Use `--limit proxmox_hosts` or `--limit router` for one of them.
 
 ## First connection
 
@@ -192,22 +212,15 @@ the second part of `site.yml`.
 | `firewall` | nftables rules, NAT, IPv4 forwarding |
 | `dns` | dnsmasq as DNS forwarder for the lab |
 
-**Inventory.** The VM comes from OpenTofu, so its address is not written down a second time.
-Save the output next to your inventory after every `apply` that adds or removes a VM. Set the
-variables in `group_vars/router.yml`, see `inventory/group_vars/router.yml.example`:
+**Inventory.** The VM comes from OpenTofu, see [Inventory](#inventory). Set the variables in
+`group_vars/router.yml`, see `inventory/group_vars/router.yml.example`. Without `--limit`, the
+Proxmox VE hosts are configured too:
 
 ```sh
-public/scripts/tofu-lab.sh output -json ansible_inventory > inventory/vms.json
+uv run --project public ansible-playbook public/ansible/playbooks/site.yml --limit router --check
 ```
 
-Then pass both inventories. Without `--limit`, the Proxmox VE hosts are configured too:
-
-```sh
-uv run --project public ansible-playbook -i inventory/hosts.yml -i inventory/vms.json \
-  public/ansible/playbooks/site.yml --limit router --check
-```
-
-Repeat it without `--check` to apply the changes. Do not use `bootstrap.yml` for VMs:
+Repeat it without `--check` to apply the changes. `bootstrap.yml` leaves VMs out, because
 cloud-init has already created the automation user.
 
 **Protection against locking yourself out.** The role stops if the control node is not in

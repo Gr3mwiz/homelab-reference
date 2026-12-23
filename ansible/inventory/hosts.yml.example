@@ -5,7 +5,9 @@
 # Usage:
 #   - Public clone: copy this file to hosts.yml (gitignored) and fill in your values.
 #   - Private companion repository: keep the real inventory there and point
-#     ANSIBLE_INVENTORY (or -i) at it. See ansible/README.md.
+#     ANSIBLE_INVENTORY (or -i) at its directory. See ansible/README.md.
+#
+# VMs do not belong here: scripts/tofu-lab.sh writes them to vms.json.
 
 all:
   children:

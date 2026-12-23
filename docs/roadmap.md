@@ -70,7 +70,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] Router/firewall VM (Debian and nftables), role `router`, tests from a lab VM; runbook ["Rebuild the router VM"](runbooks/rebuild-router.md)
 
 ## Phase 4 – Ansible: baseline configuration · `v0.5.0`
-- [ ] Inventory generated from OpenTofu outputs
+- [x] Inventory generated from OpenTofu outputs: `scripts/tofu-lab.sh` writes it after every `apply`
 - [ ] Role `base`: users, SSH, updates, firewall, time
 - [ ] Tests (Molecule, optional)
 

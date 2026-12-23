@@ -6,6 +6,9 @@
 #
 # Secrets are decrypted into environment variables of this process only and are
 # gone when it ends. Everything after the script name is passed on to tofu.
+#
+# After "apply" and "destroy" the script also writes inventory/vms.json, the
+# list of VMs for Ansible.
 set -euo pipefail
 
 private_dir="$PWD"
@@ -16,13 +19,14 @@ state_secret_file="$private_dir/secrets/tofu-state.sops.yaml"
 var_file="$private_dir/tofu/lab.tfvars"
 ca_dir="$private_dir/tofu/ca"
 state_dir="$private_dir/tofu/state"
+inventory_dir="$private_dir/inventory"
 
 if [[ $# -eq 0 ]]; then
     echo "Usage: $0 <tofu command> [options], e.g. $0 plan" >&2
     exit 2
 fi
 
-for path in "$token_file" "$state_secret_file" "$var_file" "$ca_dir" "$state_dir"; do
+for path in "$token_file" "$state_secret_file" "$var_file" "$ca_dir" "$state_dir" "$inventory_dir"; do
     if [[ ! -e "$path" ]]; then
         echo "Missing: $path" >&2
         echo "Start this script from the root of the private repository, see tofu/README.md." >&2
@@ -49,4 +53,25 @@ case "$command" in
         ;;
 esac
 
-exec tofu -chdir="$environment_dir" "$command" "$@"
+# If tofu fails, "set -e" ends the script here with the same exit code.
+tofu -chdir="$environment_dir" "$command" "$@"
+
+# Only these commands change the VMs, so only they renew the inventory.
+case "$command" in
+    apply | destroy) ;;
+    *) exit 0 ;;
+esac
+
+inventory_file="$inventory_dir/vms.json"
+outputs="$(tofu -chdir="$environment_dir" output -json)"
+
+if [[ "$outputs" == "{}" ]]; then
+    # Nothing is left after a complete "destroy", not even the outputs.
+    rm -f "$inventory_file"
+    echo "Removed inventory/vms.json: there are no VMs."
+else
+    # First into a variable: if this fails, the old file stays as it is.
+    inventory="$(tofu -chdir="$environment_dir" output -json ansible_inventory)"
+    printf '%s\n' "$inventory" > "$inventory_file"
+    echo "Updated inventory/vms.json. Commit it together with the state."
+fi
