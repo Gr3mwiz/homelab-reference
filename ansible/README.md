@@ -306,8 +306,10 @@ uv run --project public ansible-playbook public/ansible/playbooks/site.yml \
 
 A reboot of the router cuts off all VMs behind it until it is back.
 
-Status: users, SSH, time, updates and the reboot are verified on Debian 13 in December 2026,
-second run `changed=0`. The firewall and both rollbacks were tested in Ubuntu containers.
+Status: verified on Debian 13 in December 2026, on the router and on two lab VMs, second run
+`changed=0`. The firewall was checked from one lab VM to the other: SSH was open before the role
+and blocked after it, also after a reboot. Both rollbacks were only tested in containers, they
+have never been needed on a real VM.
 
 ## Notifications
 

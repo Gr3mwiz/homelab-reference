@@ -69,10 +69,10 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] Role `proxmox_host`: internal bridges (lab network, OpenStack provider network)
 - [x] Router/firewall VM (Debian and nftables), role `router`, tests from a lab VM; runbook ["Rebuild the router VM"](runbooks/rebuild-router.md)
 
-## Phase 4 – Ansible: baseline configuration · `v0.5.0`
+## Phase 4 – Ansible: baseline configuration · `v0.5.0` · released
 - [x] Inventory generated from OpenTofu outputs: `scripts/tofu-lab.sh` writes it after every `apply`
 - [x] Role `base`: users, SSH, updates, firewall, time
-- [ ] Tests (Molecule, optional)
+- [-] Molecule tests: moved to the backlog, the role is checked on real VMs instead, see [`ansible/README.md`](../ansible/README.md#all-vms)
 
 ## Phase 5 – OpenStack · `v0.6.0`
 - [ ] Resource check (RAM upgrade decision)
@@ -99,6 +99,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 
 ## Ideas / backlog
 - Unattended Proxmox VE installation (`answer.toml.example`); moved out of phase 1, saves little with a single host
+- Molecule scenario for the `base` role in CI; moved out of phase 4
 - Secure AI in operations: self-hosted LLM in an isolated lab network, access control, secrets handling for AI agents
 - Reusable AI-assistant configurations for IaC repositories (e.g. `CLAUDE.md` template, review skills)
 - Write-up: "Building a homelab with an AI pair programmer"

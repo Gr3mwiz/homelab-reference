@@ -15,10 +15,10 @@ explainable.
 
 ## Status
 
-Phase 3 (networking) is complete and released as `v0.4.0`: lab VMs live in their own network
-behind a router VM with Debian and nftables. They reach the internet, but not the network the
-Proxmox VE host is connected to, and the blocked paths are tested. Bridges, router VM and rules
-are created by OpenTofu and Ansible. Next up: Phase 4 – a baseline configuration for all VMs.
+Phase 4 (baseline configuration) is complete and released as `v0.5.0`: OpenTofu writes the
+Ansible inventory after every `apply`, and one playbook run gives a new VM hardened SSH, daily
+security updates and its own firewall. That firewall also blocks traffic between VMs in the lab,
+which the router never sees. Next up: Phase 5 – OpenStack in a single VM with Kolla-Ansible.
 See the [roadmap](docs/roadmap.md) for the phases, and the
 [milestones](https://github.com/Gr3mwiz/homelab-reference/milestones) for open work.
 
@@ -76,7 +76,8 @@ the `proxmox_host` role are in [`ansible/README.md`](ansible/README.md).
 
 Then create VMs with OpenTofu: connection to the host, encrypted state, cloud image and the
 VM module are described in [`tofu/README.md`](tofu/README.md). The first VM is the router: see
-the [network plan](docs/network.md) and the [`router` role](ansible/README.md#router).
+the [network plan](docs/network.md) and the [`router` role](ansible/README.md#router). Every VM
+then gets the [`base` role](ansible/README.md#all-vms).
 
 ## How this was built
 
