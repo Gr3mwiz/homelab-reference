@@ -225,8 +225,11 @@ sudo nft list ruleset          # active rules; the counter shows rejected lab tr
 sudo journalctl -u dnsmasq     # DNS forwarder
 ```
 
-Status: tested in containers with a simulated upstream network, lab VM and internet, including
-the forbidden paths and the rollback. IPv6 could not be tested there.
+To start over with a new VM, see the [runbook](../docs/runbooks/rebuild-router.md).
+
+Status: verified on Debian 13 in December 2026, second run `changed=0`. The
+[network plan](../docs/network.md#how-the-separation-was-checked) lists the checks from a lab VM.
+The rollback was only tested in containers, it has never been needed on the real router.
 
 ## Notifications
 

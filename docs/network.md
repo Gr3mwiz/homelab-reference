@@ -6,8 +6,8 @@ the network the Proxmox VE host is connected to. The reasons for this design are
 
 > **Status:** The bridges are created by the `proxmox_host` role, see
 > [`ansible/README.md`](../ansible/README.md#host-configuration), the router VM by OpenTofu, and
-> its rules by the [`router` role](../ansible/README.md#router). The checks at the end of this
-> page and the provider network are still open, see the [roadmap](roadmap.md).
+> its rules by the [`router` role](../ansible/README.md#router). The provider network
+> follows in Phase 5, see the [roadmap](roadmap.md).
 
 All addresses are documentation ranges (RFC 5737). Real ones are in the private repository.
 
@@ -111,9 +111,10 @@ Nothing has to change on the upstream router, and no rule from upstream to the l
 from the VM's point of view, the connection comes from `rt01`. Web interfaces can be reached
 the same way with an SSH tunnel (`ssh -L`).
 
-## How the separation will be checked
+## How the separation was checked
 
-A rule set is only proven if the forbidden paths are tested too. From a test VM in the lab:
+A rule set is only proven if the forbidden paths are tested too. From a test VM in the lab, in
+December 2026, all with the expected result:
 
 | Test | Expected |
 |---|---|
@@ -122,4 +123,12 @@ A rule set is only proven if the forbidden paths are tested too. From a test VM 
 | SSH to `rt01` | blocked |
 | Web interface of the Proxmox VE host | blocked |
 | Web interface of the upstream router | blocked |
-| Any other device in the upstream network | blocked |
+| Another server in the upstream network | blocked |
+| Public address of the upstream router, common service ports | blocked |
+
+- The blocked TCP targets were open from `rt01` at the same time. Without this comparison, a
+  target that is switched off would look like a working firewall.
+- The result was the same after a reboot of `rt01` and after
+  [rebuilding it from code](runbooks/rebuild-router.md).
+- SSH over IPv6: the service on `rt01` listens there, but did not answer from the upstream
+  network.
