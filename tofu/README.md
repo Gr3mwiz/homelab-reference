@@ -84,7 +84,8 @@ vms = {
 - **Several network cards:** one entry each. The first one is `eth0` in the VM, and Ansible
   connects to its address. Exactly one entry has the gateway.
 - **Card without an address:** leave out `ipv4_address`, for example for a card that OpenStack
-  takes over. Such cards must be at the end of the list.
+  takes over. Such cards must be at the end of the list. In the VM they are switched off and
+  not named `eth1`; for OpenStack, the Ansible role `openstack_host` takes care of that.
 - **CPU type:** `cpu_type = "host"` passes the CPU of the host through. Only VMs that run VMs
   themselves need it.
 - **Fixed MAC address:** set `mac_address` if another device recognizes the VM by it, such as a

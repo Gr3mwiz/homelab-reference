@@ -1,0 +1,16 @@
+# {{ ansible_managed }}
+# Provider network: switched on, but without any address.
+
+[Match]
+Name={{ openstack_host_provider_interface }}
+
+[Link]
+# Do not wait for this card at boot.
+RequiredForOnline=no
+
+[Network]
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+# Open vSwitch will connect the card to its own bridge. Without this line,
+# systemd-networkd would disconnect it again.
+KeepMaster=yes

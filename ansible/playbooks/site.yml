@@ -30,3 +30,12 @@
   become: true
   roles:
     - role: base
+
+# Last, because it builds on the base role. The group comes from "groups" in
+# tofu/lab.tfvars.
+- name: Prepare the OpenStack VM
+  hosts: openstack
+  gather_facts: false
+  become: true
+  roles:
+    - role: openstack_host

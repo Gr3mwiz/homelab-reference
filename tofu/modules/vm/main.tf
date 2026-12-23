@@ -38,7 +38,9 @@ resource "proxmox_virtual_environment_vm" "this" {
     ssd     = true
   }
 
-  # In the VM: eth0, eth1, ... in the order of the list.
+  # In the VM: eth0, eth1, ... in the order of the list. Cloud-init sets these
+  # names, but only for cards with an address. The others keep the name the system
+  # gives them (ens19 for the second card) and are switched off.
   dynamic "network_device" {
     for_each = var.network_interfaces
     content {
