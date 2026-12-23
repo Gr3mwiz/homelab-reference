@@ -21,14 +21,16 @@ variable "ssh_public_keys" {
 variable "vms" {
   description = "VMs of the lab, by name. The addresses are real values, so the list lives in the private repository."
   type = map(object({
-    cores        = optional(number, 2)
+    cores = optional(number, 2)
+    # "host" for VMs that run VMs themselves, such as OpenStack.
+    cpu_type     = optional(string, "x86-64-v2-AES")
     memory_mb    = optional(number, 2048)
     disk_size_gb = optional(number, 10)
     # In order: the first one is eth0, and Ansible connects to its address.
     # Details in modules/vm/variables.tf.
     network_interfaces = list(object({
       bridge       = string
-      ipv4_address = string
+      ipv4_address = optional(string)
       ipv4_gateway = optional(string)
       mac_address  = optional(string)
     }))
@@ -49,6 +51,11 @@ variable "vms" {
   validation {
     condition     = alltrue([for vm in var.vms : length(vm.network_interfaces) > 0])
     error_message = "Every VM needs at least one entry in network_interfaces."
+  }
+
+  validation {
+    condition     = alltrue([for vm in var.vms : try(vm.network_interfaces[0].ipv4_address != null, true)])
+    error_message = "The first entry in network_interfaces needs an ipv4_address: Ansible connects to it."
   }
 
   validation {

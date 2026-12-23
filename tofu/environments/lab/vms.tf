@@ -9,6 +9,7 @@ module "vm" {
   ssh_public_keys = var.ssh_public_keys
 
   cores        = each.value.cores
+  cpu_type     = each.value.cpu_type
   memory_mb    = each.value.memory_mb
   disk_size_gb = each.value.disk_size_gb
 

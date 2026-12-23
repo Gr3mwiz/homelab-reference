@@ -72,9 +72,10 @@ resource "proxmox_virtual_environment_vm" "this" {
     }
 
     # Belongs to the network devices above by its position, so both blocks must
-    # use the same list.
+    # use the same list. Cards without an address come last and get no block:
+    # Proxmox VE does not store an empty one, so every plan would show a change.
     dynamic "ip_config" {
-      for_each = var.network_interfaces
+      for_each = [for nic in var.network_interfaces : nic if nic.ipv4_address != null]
       content {
         ipv4 {
           address = ip_config.value.ipv4_address

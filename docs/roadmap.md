@@ -75,9 +75,9 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [-] Molecule tests: moved to the backlog, the role is checked on real VMs instead, see [`ansible/README.md`](../ansible/README.md#all-vms)
 
 ## Phase 5 – OpenStack · `v0.6.0`
-- [ ] Resource check (RAM upgrade decision)
-- [ ] Verify supported guest OS and Kolla-Ansible release
-- [ ] All-in-one VM via OpenTofu (host CPU type, two NICs)
+- [x] Resource check: start with 32 GB, no RAM upgrade for now
+- [x] Guest OS and Kolla-Ansible release: [ADR-0007](adr/0007-openstack-release-and-guest-system.md)
+- [x] All-in-one VM via OpenTofu (host CPU type, two NICs)
 - [ ] Kolla-Ansible: `globals.yml.example` public, real values and `passwords.yml` private
 - [ ] Deployment and smoke test (image, network, instance, floating IP)
 
