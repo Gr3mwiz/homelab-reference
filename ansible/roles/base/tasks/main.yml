@@ -1,0 +1,19 @@
+---
+# Entry point of the base role: what every VM has in common. Cloud-init sets up
+# a VM once, on its first boot. This role keeps it that way afterwards.
+
+- name: Configure the automation user
+  ansible.builtin.import_tasks: users.yml
+  tags: users
+
+- name: Harden SSH
+  ansible.builtin.import_tasks: ssh.yml
+  tags: ssh
+
+- name: Configure time zone and time synchronization
+  ansible.builtin.import_tasks: time.yml
+  tags: time
+
+- name: Install updates
+  ansible.builtin.import_tasks: updates.yml
+  tags: updates

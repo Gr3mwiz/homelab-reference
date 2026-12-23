@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+
+# Keys only, and never as root: the automation user has sudo.
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+
+# Not needed on a server without a graphical interface.
+X11Forwarding no
+
+# TCP forwarding stays allowed (the default): the router needs it as jump host.

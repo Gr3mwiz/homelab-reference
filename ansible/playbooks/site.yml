@@ -22,3 +22,11 @@
   become: true
   roles:
     - role: router
+
+# After the router, because the VMs behind it get their updates through it.
+- name: Configure all VMs
+  hosts: vms
+  gather_facts: false
+  become: true
+  roles:
+    - role: base

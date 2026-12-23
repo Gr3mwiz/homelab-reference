@@ -60,6 +60,8 @@ the command prints `status: done`.
 uv run --project public ansible-playbook public/ansible/playbooks/site.yml --limit router
 ```
 
+This applies the `router` role and then the `base` role, which every VM gets.
+
 A second run must report `changed=0`. The `apply` in step 1 wrote `inventory/vms.json` again, but
 its content stays the same, because the address does not change.
 

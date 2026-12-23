@@ -1,0 +1,12 @@
+---
+# SSH public keys that may log in as the automation user. By default the same
+# list as for the Proxmox VE hosts.
+base_authorized_keys: "{{ bootstrap_authorized_keys | default([]) }}"
+
+# Time zone (tz database name, see "timedatectl list-timezones").
+base_timezone: Europe/Berlin
+
+# Allow the role to reboot a VM when a newer kernel is installed than the one
+# running. Only for a single run, with -e, and with --limit: a reboot of the
+# router cuts off all VMs behind it.
+base_reboot_allowed: false

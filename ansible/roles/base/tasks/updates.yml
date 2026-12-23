@@ -1,0 +1,76 @@
+---
+# Updates: all of them on every run, and security updates daily in between.
+#
+# A new kernel only takes effect after a reboot. The role reports a pending
+# reboot and only reboots when allowed to; the daily updates never reboot.
+
+- name: Install all available updates
+  ansible.builtin.apt:
+    upgrade: dist
+    update_cache: true
+    cache_valid_time: 3600
+
+# With the default settings of Debian it installs security updates and the
+# updates of Debian point releases, nothing else.
+- name: Install unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+
+# Read after 20auto-upgrades and 50unattended-upgrades of the packages, so
+# these values win.
+- name: Switch on daily updates
+  ansible.builtin.copy:
+    content: |
+      // Managed by Ansible (role base)
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      Unattended-Upgrade::Automatic-Reboot "false";
+    dest: /etc/apt/apt.conf.d/60base
+    owner: root
+    group: root
+    mode: "0644"
+
+# The first timer downloads the package lists, the second one installs.
+- name: Enable the timers of the daily updates
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+
+- name: Read the running kernel version
+  ansible.builtin.command:
+    cmd: uname -r
+  register: _base_kernel_running
+  changed_when: false
+  check_mode: false
+
+# linux-version (package linux-base) sorts kernel versions correctly,
+# e.g. 6.12.10 after 6.12.9.
+- name: Find the newest installed kernel version
+  ansible.builtin.shell:
+    cmd: set -o pipefail; linux-version list | linux-version sort | tail -n 1
+    executable: /bin/bash
+  register: _base_kernel_newest
+  changed_when: false
+  check_mode: false
+
+- name: Report a pending reboot
+  ansible.builtin.debug:
+    msg: >-
+      Reboot required: running kernel {{ _base_kernel_running.stdout }},
+      newest installed kernel {{ _base_kernel_newest.stdout }}.
+      Run again for this VM only, with -e base_reboot_allowed=true.
+  when:
+    - _base_kernel_running.stdout != _base_kernel_newest.stdout
+    - not base_reboot_allowed | bool
+
+- name: Reboot into the new kernel
+  ansible.builtin.reboot:
+    msg: Reboot by Ansible to activate a new kernel
+  when:
+    - _base_kernel_running.stdout != _base_kernel_newest.stdout
+    - base_reboot_allowed | bool
