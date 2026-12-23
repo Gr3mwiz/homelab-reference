@@ -17,9 +17,10 @@ ansible/
 ├── playbooks/
 │   ├── ping.yml             # connectivity check, changes nothing
 │   ├── bootstrap.yml        # one-time setup of the automation user
-│   └── site.yml             # main playbook: hosts, router VM, all VMs
+│   └── site.yml             # main playbook: hosts, router VM, all VMs, OpenStack VM
 ├── roles/
 │   ├── base/                # what every VM has in common: SSH, updates, time
+│   ├── openstack_host/      # what the OpenStack VM needs before Kolla-Ansible
 │   ├── proxmox_host/        # Proxmox VE host configuration
 │   └── router/              # router VM: firewall, NAT, DNS
 └── collections/             # installed collections (gitignored)
@@ -249,7 +250,7 @@ The rollback was only tested in containers, it has never been needed on the real
 
 ## All VMs
 
-The `base` role is the last part of `site.yml` and runs on every VM, including the router.
+The `base` role is the third part of `site.yml` and runs on every VM, including the router.
 Cloud-init sets up a VM once, on its first boot; this role is responsible from then on.
 
 | Tag | What it does |
@@ -310,6 +311,26 @@ Status: verified on Debian 13 in December 2026, on the router and on two lab VMs
 `changed=0`. The firewall was checked from one lab VM to the other: SSH was open before the role
 and blocked after it, also after a reboot. Both rollbacks were only tested in containers, they
 have never been needed on a real VM.
+
+## OpenStack VM
+
+The `openstack_host` role is the last part of `site.yml` and runs on the VMs in the group
+`openstack`. It prepares the VM; installing OpenStack is the job of Kolla-Ansible.
+
+| Tag | What it does |
+|---|---|
+| `network` | switch on the card for the provider network, without an address |
+
+```sh
+uv run --project public ansible-playbook public/ansible/playbooks/site.yml --limit os-aio01
+```
+
+**Provider card.** OpenStack takes over the second network card and needs it switched on, without
+an address. Proxmox VE leaves such a card out of the cloud-init data, so after the first boot it
+is off and keeps its system name, `ens19`, instead of `eth1`. The role stops if the card in
+`openstack_host_provider_interface` has an address, because then it is the wrong one.
+
+Status: tested in an Ubuntu 24.04 container, with a Linux bridge in place of Open vSwitch.
 
 ## Notifications
 

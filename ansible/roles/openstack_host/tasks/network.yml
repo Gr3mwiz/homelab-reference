@@ -1,0 +1,71 @@
+---
+# Switches the second network card on, without an address. Proxmox VE leaves cards
+# without an address out of the cloud-init data, so nothing else does it.
+
+- name: Read the state of the card
+  ansible.builtin.command:
+    cmd: "ip -json address show dev {{ openstack_host_provider_interface }}"
+  register: _openstack_host_card_before
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Check that the card exists
+  ansible.builtin.assert:
+    that: _openstack_host_card_before.rc == 0
+    fail_msg: >-
+      There is no network card {{ openstack_host_provider_interface }}. Compare
+      openstack_host_provider_interface with the output of "ip -br link".
+    quiet: true
+
+# An address means that this is the wrong card, for example the one that this
+# SSH connection uses. An IPv6 link-local address does not count: the kernel sets
+# it by itself when a card is switched on.
+- name: Check that the card has no address
+  ansible.builtin.assert:
+    that: >-
+      (_openstack_host_card_before.stdout | from_json)[0].addr_info
+      | rejectattr('scope', 'equalto', 'link') | list | length == 0
+    fail_msg: "{{ openstack_host_provider_interface }} has an address, so it is not the card for the provider network."
+    quiet: true
+
+# Already the case in the Debian cloud image. It only touches cards that have a
+# configuration file.
+- name: Start systemd-networkd and enable it at boot
+  ansible.builtin.systemd_service:
+    name: systemd-networkd
+    state: started
+    enabled: true
+
+- name: Write the network configuration of the card
+  ansible.builtin.template:
+    src: provider.network.j2
+    dest: /etc/systemd/network/20-openstack-provider.network
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd-networkd
+  register: _openstack_host_network_file
+
+- name: Load the new configuration now
+  ansible.builtin.meta: flush_handlers
+
+- name: Switch the card on again if somebody switched it off
+  ansible.builtin.command:
+    cmd: "networkctl up {{ openstack_host_provider_interface }}"
+  when:
+    - _openstack_host_network_file is not changed
+    - "'UP' not in (_openstack_host_card_before.stdout | from_json)[0].flags"
+  changed_when: true
+
+- name: Check that the card is on and has no address
+  ansible.builtin.command:
+    cmd: "ip -json address show dev {{ openstack_host_provider_interface }}"
+  register: _openstack_host_card_after
+  until:
+    - "'UP' in (_openstack_host_card_after.stdout | from_json)[0].flags"
+    - (_openstack_host_card_after.stdout | from_json)[0].addr_info | length == 0
+  retries: 10
+  delay: 1
+  changed_when: false
+  when: not ansible_check_mode

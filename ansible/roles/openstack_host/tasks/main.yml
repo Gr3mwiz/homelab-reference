@@ -1,0 +1,7 @@
+---
+# Entry point of the openstack_host role: what a VM needs before Kolla-Ansible
+# can install OpenStack on it.
+
+- name: Configure the card for the provider network
+  ansible.builtin.import_tasks: network.yml
+  tags: network

@@ -1,0 +1,6 @@
+---
+# Only touches cards whose configuration has changed.
+- name: Reload systemd-networkd
+  ansible.builtin.command:
+    cmd: networkctl reload
+  changed_when: true

@@ -1,0 +1,6 @@
+---
+# Network card for the provider network. OpenStack takes it over later, so it is
+# switched on but has no address. Cloud-init only names the cards that have one
+# (eth0). This card keeps the name the system gives it, which depends on its
+# position in the VM: ens18 is the first card, ens19 the second.
+openstack_host_provider_interface: ens19
