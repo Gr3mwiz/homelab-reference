@@ -122,7 +122,8 @@ uv run ansible-playbook playbooks/ping.yml -e ansible_user=root
 ```
 
 With a private companion repository, run the playbooks from there instead, see
-[`ansible/README.md`](../../ansible/README.md#inventory).
+[`ansible/README.md`](../../ansible/README.md#inventory). After a reinstallation, its inventory
+still lists the old VMs. Add `--limit proxmox_hosts` to every playbook until they exist again.
 
 ## 6. Bootstrap
 

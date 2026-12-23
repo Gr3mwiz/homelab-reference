@@ -5,6 +5,10 @@
 # Ansible connects as the automation user with key-based login and sudo.
 # Safe to re-run: a second run reports no changes.
 #
+# VMs from OpenTofu (group "vms") are left out: cloud-init has already created
+# the user there, and root cannot log in. Without VMs, Ansible only warns that
+# there is no group "vms".
+#
 #   uv run ansible-playbook playbooks/bootstrap.yml
 #
 # Required variables (real values in the private inventory, see
@@ -24,7 +28,7 @@
         tasks_from: repositories
 
 - name: Create the automation user
-  hosts: all
+  hosts: all:!vms
   gather_facts: false
   vars:
     ansible_user: root
@@ -92,7 +96,7 @@
         validate: /usr/sbin/visudo -cf %s
 
 - name: Verify access as the automation user
-  hosts: all
+  hosts: all:!vms
   gather_facts: false
   vars:
     ansible_user: "{{ bootstrap_user }}"

@@ -57,12 +57,11 @@ the command prints `status: done`.
 ## 4. Configure the router
 
 ```sh
-uv run --project public ansible-playbook -i inventory/hosts.yml -i inventory/vms.json \
-  public/ansible/playbooks/site.yml --limit router
+uv run --project public ansible-playbook public/ansible/playbooks/site.yml --limit router
 ```
 
-`inventory/vms.json` stays the same, because the address does not change. A second run must
-report `changed=0`.
+A second run must report `changed=0`. The `apply` in step 1 wrote `inventory/vms.json` again, but
+its content stays the same, because the address does not change.
 
 ## 5. Verify
 

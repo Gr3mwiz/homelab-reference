@@ -60,7 +60,8 @@ public/scripts/tofu-lab.sh apply
 `init` is needed once per clone and after changes to the provider or the backend. `plan`
 only reads. `apply` shows the plan and asks before it changes anything.
 
-**After every `apply`, commit and push the state**, and run `git pull` before you start.
+**After every `apply`, commit and push the state and `inventory/vms.json`**, and run `git pull`
+before you start.
 The state changes with every `apply`, even if nothing changed on the host.
 
 ## VMs
@@ -111,15 +112,10 @@ created again, without its data.
 ## Handover to Ansible
 
 The output `ansible_inventory` lists all VMs in the group `vms`, plus the groups set with
-`groups = [...]` in `vms`. Ansible reads JSON files as inventory:
-
-```sh
-public/scripts/tofu-lab.sh output -json ansible_inventory > /tmp/vms.json
-uv run --project public ansible-playbook -i /tmp/vms.json public/ansible/playbooks/ping.yml
-```
-
-The output comes from the state, so it shows the result of the last `apply`. Phase 4 makes
-this the regular inventory.
+`groups = [...]` in `vms`. Ansible reads JSON files as inventory, so `scripts/tofu-lab.sh` saves
+this output as `inventory/vms.json` after every successful `apply` or `destroy`. If the command
+fails or you answer `no`, the file stays as it is; the next successful `apply` updates it. How
+Ansible finds it: [`ansible/README.md`](../ansible/README.md#inventory).
 
 ## Cloud image
 
