@@ -13,3 +13,12 @@
   become: true
   roles:
     - role: proxmox_host
+
+# The VMs come from the OpenTofu inventory, see ansible/README.md. Without it,
+# Ansible only warns that there is no group "router".
+- name: Configure the router VM
+  hosts: router
+  gather_facts: false
+  become: true
+  roles:
+    - role: router

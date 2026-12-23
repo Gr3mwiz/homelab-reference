@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+
+# Answer on the lab network only. bind-dynamic also works if the network card
+# appears after dnsmasq has started.
+interface={{ router_lab_interface }}
+except-interface=lo
+bind-dynamic
+
+# Ask these servers only, and ignore the local /etc/resolv.conf and /etc/hosts.
+no-resolv
+no-hosts
+{% for server in router_dns_servers %}
+server={{ server }}
+{% endfor %}
+
+# Do not pass on names without a domain and lookups of private addresses.
+domain-needed
+bogus-priv

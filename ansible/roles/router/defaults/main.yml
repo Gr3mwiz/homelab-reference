@@ -1,0 +1,25 @@
+---
+# Network cards of the router. OpenTofu creates them in this order, see
+# docs/network.md.
+router_upstream_interface: eth0
+router_lab_interface: eth1
+
+# Network behind router_lab_interface. Required; set it in the inventory,
+# e.g. "198.51.100.0/24".
+router_lab_network: ""
+
+# Networks that may reach the router with SSH and ping. Required; must contain
+# the control node. The lab cannot reach them.
+router_management_networks: []
+
+# DNS servers the router asks on behalf of the lab. Required, e.g. the address
+# of the upstream router.
+router_dns_servers: []
+
+# Further networks the lab cannot reach: everything that is not the internet.
+router_blocked_networks:
+  - 10.0.0.0/8 # private networks (RFC 1918) - real-data: allow
+  - 172.16.0.0/12 # real-data: allow
+  - 192.168.0.0/16 # real-data: allow
+  - 100.64.0.0/10 # shared by internet providers (RFC 6598) - real-data: allow
+  - 169.254.0.0/16 # link-local (RFC 3927) - real-data: allow
