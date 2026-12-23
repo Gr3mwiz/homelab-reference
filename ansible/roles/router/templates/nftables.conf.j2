@@ -1,0 +1,71 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+#
+# The first rule that matches decides. Without a match, the policy applies.
+# "inet" = IPv4 and IPv6.
+
+flush ruleset
+
+define upstream = "{{ router_upstream_interface }}"
+define lab = "{{ router_lab_interface }}"
+define lab_network = {{ router_lab_network }}
+
+table inet router {
+    # May use SSH and ping on the router.
+    set management {
+        type ipv4_addr
+        flags interval
+        auto-merge
+        elements = { {{ router_management_networks | join(', ') }} }
+    }
+
+    # Not reachable from the lab.
+    set blocked {
+        type ipv4_addr
+        flags interval
+        auto-merge
+        elements = { {{ (router_management_networks + router_blocked_networks) | join(', ') }} }
+    }
+
+    # Traffic to the router itself.
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        ct state established,related accept
+        ct state invalid drop
+        iifname "lo" accept
+
+        iifname $upstream ip saddr @management tcp dport 22 accept
+        iifname $upstream ip saddr @management icmp type echo-request accept
+
+        iifname $lab ip saddr $lab_network udp dport 53 accept
+        iifname $lab ip saddr $lab_network tcp dport 53 accept
+        iifname $lab ip saddr $lab_network icmp type echo-request accept
+
+        # The router may get an IPv6 address from upstream. These messages keep
+        # it working for outgoing connections; nothing else is open over IPv6.
+        # Not from the lab: a VM could pose as a router there.
+        iifname $upstream icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    }
+
+    # Traffic through the router.
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+
+        ct state established,related accept
+        ct state invalid drop
+
+        # Order matters: private networks first, then the rest of the world.
+        # "reject" tells the VM at once, "drop" would let it wait.
+        iifname $lab ip daddr @blocked counter reject with icmpx admin-prohibited
+        iifname $lab oifname $upstream ip saddr $lab_network accept
+    }
+
+    # Lab VMs use the address of the router on the way out, so that replies
+    # find the way back.
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+
+        oifname $upstream ip saddr $lab_network masquerade
+    }
+}

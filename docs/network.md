@@ -5,8 +5,9 @@ the network the Proxmox VE host is connected to. The reasons for this design are
 [ADR-0006](adr/0006-router-vm-with-debian-and-nftables.md).
 
 > **Status:** The bridges are created by the `proxmox_host` role, see
-> [`ansible/README.md`](../ansible/README.md#host-configuration). The router VM and its rules
-> are still a plan, see the [roadmap](roadmap.md).
+> [`ansible/README.md`](../ansible/README.md#host-configuration), the router VM by OpenTofu, and
+> its rules by the [`router` role](../ansible/README.md#router). The checks at the end of this
+> page and the provider network are still open, see the [roadmap](roadmap.md).
 
 All addresses are documentation ranges (RFC 5737). Real ones are in the private repository.
 
@@ -61,7 +62,9 @@ Boxes with double sides are networks. Dashed lines are added in Phase 5.
   upstream router, or reserved there.
 - **Lab VMs get static addresses** from cloud-init, with `rt01` as gateway and DNS server.
   There is no DHCP server.
-- **IPv4 only.** `rt01` does not forward IPv6.
+- **IPv4 only.** `rt01` does not forward IPv6. It may still get an IPv6 address of its own from
+  the upstream router. The firewall therefore covers IPv6 too and accepts only the messages
+  that keep that address working, no SSH and no ping.
 
 ## Traffic rules
 
@@ -81,6 +84,9 @@ Everything is denied unless a row allows it. Replies to allowed connections alwa
   allows the internet.
 - **NAT is not the protection.** It only makes replies find their way back, because the
   upstream router does not know the lab network. The separation comes from the filter rules.
+- **What the rules cannot see:** the public address of the upstream router is part of the
+  internet. If that router offers a service on this address to its own network as well, the lab
+  can reach it there. Keep remote access and port forwardings on it off, or protected.
 - The rules for the provider network are decided in Phase 5.
 
 ## Access from the control node

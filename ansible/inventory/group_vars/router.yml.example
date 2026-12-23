@@ -1,0 +1,16 @@
+---
+# Example variables for the router VM. Placeholder values only.
+# Copy next to your real inventory as group_vars/router.yml.
+# The networks are explained in docs/network.md.
+
+# Network of the lab VMs.
+router_lab_network: 198.51.100.0/24
+
+# Networks that may reach the router with SSH and ping. Must contain the control
+# node, otherwise the role stops. The lab cannot reach these networks.
+router_management_networks:
+  - 192.0.2.0/24
+
+# DNS servers the router asks for the lab, e.g. the upstream router.
+router_dns_servers:
+  - 192.0.2.1

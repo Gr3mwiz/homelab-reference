@@ -11,13 +11,15 @@ ansible/
 ├── inventory/
 │   ├── hosts.yml.example    # placeholder inventory (real inventory is never committed)
 │   └── group_vars/
-│       └── all.yml.example  # placeholder variables (automation user, SSH keys)
+│       ├── all.yml.example     # placeholder variables (automation user, SSH keys)
+│       └── router.yml.example  # placeholder variables (networks, DNS servers)
 ├── playbooks/
 │   ├── ping.yml             # connectivity check, changes nothing
 │   ├── bootstrap.yml        # one-time setup of the automation user
-│   └── site.yml             # main playbook: full host configuration
+│   └── site.yml             # main playbook: hosts and router VM
 ├── roles/
-│   └── proxmox_host/        # Proxmox VE host configuration
+│   ├── proxmox_host/        # Proxmox VE host configuration
+│   └── router/              # router VM: firewall, NAT, DNS
 └── collections/             # installed collections (gitignored)
 ```
 
@@ -179,6 +181,52 @@ a network card or an address. Applying the change reloads the network of the hos
 local console within reach. The role first checks that nothing but the new bridges would
 change. A timer then restores the previous configuration after three minutes unless a new SSH
 login works. To delete a bridge, remove it from the variable and then in the web UI.
+
+## Router
+
+The `router` role turns `rt01` into the router of the [network plan](../docs/network.md). It is
+the second part of `site.yml`.
+
+| Tag | What it does |
+|---|---|
+| `firewall` | nftables rules, NAT, IPv4 forwarding |
+| `dns` | dnsmasq as DNS forwarder for the lab |
+
+**Inventory.** The VM comes from OpenTofu, so its address is not written down a second time.
+Save the output next to your inventory after every `apply` that adds or removes a VM. Set the
+variables in `group_vars/router.yml`, see `inventory/group_vars/router.yml.example`:
+
+```sh
+public/scripts/tofu-lab.sh output -json ansible_inventory > inventory/vms.json
+```
+
+Then pass both inventories. Without `--limit`, the Proxmox VE hosts are configured too:
+
+```sh
+uv run --project public ansible-playbook -i inventory/hosts.yml -i inventory/vms.json \
+  public/ansible/playbooks/site.yml --limit router --check
+```
+
+Repeat it without `--check` to apply the changes. Do not use `bootstrap.yml` for VMs:
+cloud-init has already created the automation user.
+
+**Protection against locking yourself out.** The role stops if the control node is not in
+`router_management_networks`, or if the lab network is on the wrong network card. New rules are
+checked first and loaded in one step. A timer on the router restores the previous rules after
+three minutes unless a new SSH login works. Only then are they saved for the next boot. If a run
+fails at "Log in again through the firewall", wait three minutes, fix the rules and run it again.
+
+**Order.** Forwarding is switched on after the rules are active, never before.
+
+Useful commands on the router:
+
+```sh
+sudo nft list ruleset          # active rules; the counter shows rejected lab traffic
+sudo journalctl -u dnsmasq     # DNS forwarder
+```
+
+Status: tested in containers with a simulated upstream network, lab VM and internet, including
+the forbidden paths and the rollback. IPv6 could not be tested there.
 
 ## Notifications
 

@@ -1,0 +1,11 @@
+---
+# Entry point of the router role: connects the lab network to the internet, but
+# not to the upstream network. Rules and reasons are in docs/network.md.
+
+- name: Configure the firewall and forwarding
+  ansible.builtin.import_tasks: firewall.yml
+  tags: firewall
+
+- name: Configure DNS for the lab
+  ansible.builtin.import_tasks: dns.yml
+  tags: dns

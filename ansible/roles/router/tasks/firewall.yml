@@ -1,0 +1,149 @@
+---
+# Firewall, NAT and forwarding.
+#
+# Safeguards against locking yourself out, as in the proxmox_host role:
+#   1. Before: stop if this SSH connection does not come from a management
+#      network, or if the network cards are not connected as expected.
+#   2. After: a timer on the router restores the previous rules unless a new
+#      login succeeds. /etc/nftables.conf is only replaced after that login, so
+#      a reboot also brings back rules that work.
+# Last resort is to create the VM again: it holds no data.
+
+- name: Check the settings of the router
+  ansible.builtin.assert:
+    that:
+      - router_lab_network | length > 0
+      - router_management_networks | length > 0
+    fail_msg: Set router_lab_network and router_management_networks in the inventory.
+    quiet: true
+
+# No become: sudo would drop the SSH_CONNECTION variable.
+- name: Check the connection and the network cards
+  ansible.builtin.command:
+    argv: "{{ ['python3', '-c', _router_check_script, router_lab_interface, router_lab_network] + router_management_networks }}"
+  vars:
+    _router_check_script: |
+      import ipaddress, json, os, subprocess, sys
+      lab_interface, lab_network = sys.argv[1], ipaddress.ip_network(sys.argv[2])
+      management = [ipaddress.ip_network(n) for n in sys.argv[3:]]
+      client = ipaddress.ip_address(os.environ["SSH_CONNECTION"].split()[0])
+      if not any(client in n for n in management):
+          sys.exit(f"{client} is not in router_management_networks")
+      output = subprocess.check_output(["ip", "-json", "-4", "address"])
+      lab = [i["ifname"] for i in json.loads(output) for a in i["addr_info"]
+             if ipaddress.ip_address(a["local"]) in lab_network]
+      if lab != [lab_interface]:
+          sys.exit(f"{lab_network} should be on {lab_interface} only, found on: {lab}")
+  become: false
+  changed_when: false
+  check_mode: false
+
+- name: Install nftables
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  register: _router_nftables_package
+
+- name: Write the rules to a staging file
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /usr/local/etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nft --check --file %s
+
+# Also notices if the rules are saved but not loaded.
+- name: Compare them with the active rules
+  ansible.builtin.shell:
+    cmd: >-
+      cmp /usr/local/etc/nftables.conf /etc/nftables.conf
+      && /usr/sbin/nft list table inet router > /dev/null
+  register: _router_firewall_compare
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Activate the new rules
+  when:
+    - _router_firewall_compare.rc != 0
+    - not ansible_check_mode
+  block:
+    - name: Keep a copy of the previous rules
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          echo 'flush ruleset' > /usr/local/etc/nftables.conf.previous
+          /usr/sbin/nft list ruleset >> /usr/local/etc/nftables.conf.previous
+      changed_when: true
+
+    # Runs on the router, so it works even if the connection is lost. Without
+    # AccuracySec, systemd may start it up to a minute late.
+    - name: Start a timer that restores the previous rules
+      ansible.builtin.command:
+        cmd: >-
+          systemd-run --collect --unit=firewall-rollback --on-active=180
+          --timer-property=AccuracySec=1s
+          /usr/sbin/nft --file /usr/local/etc/nftables.conf.previous
+      changed_when: true
+
+    # All rules are replaced in one step, or none if there is an error.
+    - name: Load the new rules
+      ansible.builtin.command:
+        cmd: /usr/sbin/nft --file /usr/local/etc/nftables.conf
+      changed_when: true
+
+    - name: Close the current SSH connection
+      ansible.builtin.meta: reset_connection
+
+    - name: Log in again through the firewall
+      ansible.builtin.ping:
+
+    - name: Keep the new rules by stopping the timer
+      ansible.builtin.systemd_service:
+        name: firewall-rollback.timer
+        state: stopped
+
+    - name: Save the rules for the next boot
+      ansible.builtin.copy:
+        src: /usr/local/etc/nftables.conf
+        dest: /etc/nftables.conf
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+
+# In check mode on a new VM, the package and its service do not exist yet.
+- name: Load the rules at boot
+  ansible.builtin.systemd_service:
+    name: nftables
+    enabled: true
+    state: started
+  when: not (ansible_check_mode and _router_nftables_package is changed)
+
+# Only now: without the rules, the router would connect both networks freely.
+# IPv6 forwarding stays off, which is the default.
+- name: Allow IPv4 forwarding
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (role router)
+      net.ipv4.ip_forward = 1
+    dest: /etc/sysctl.d/60-router.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Read the active forwarding setting
+  ansible.builtin.command:
+    cmd: sysctl --values net.ipv4.ip_forward
+  register: _router_ip_forward
+  changed_when: false
+  check_mode: false
+
+- name: Apply the forwarding setting
+  ansible.builtin.command:
+    cmd: sysctl --load=/etc/sysctl.d/60-router.conf
+  when: _router_ip_forward.stdout != '1'
+  changed_when: true

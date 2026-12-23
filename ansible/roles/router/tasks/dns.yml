@@ -1,0 +1,39 @@
+---
+# DNS forwarder for the lab. Lab VMs cannot reach the DNS server in the upstream
+# network, so the router asks on their behalf. dnsmasq could also hand out
+# addresses (DHCP), but that is off unless configured.
+
+- name: Check that a DNS server is set
+  ansible.builtin.assert:
+    that: router_dns_servers | length > 0
+    fail_msg: Set router_dns_servers in the inventory.
+    quiet: true
+
+# policy_rc_d 101 = do not start the service yet. With its default settings it
+# would listen on all networks and collide with the DNS service of the system.
+- name: Install dnsmasq
+  ansible.builtin.apt:
+    name: dnsmasq
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    policy_rc_d: 101
+  register: _router_dnsmasq_package
+
+- name: Configure dnsmasq
+  ansible.builtin.template:
+    src: dnsmasq.conf.j2
+    dest: /etc/dnsmasq.d/lab.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/dnsmasq --test --conf-file=%s
+  when: not (ansible_check_mode and _router_dnsmasq_package is changed)
+  notify: Restart dnsmasq
+
+- name: Start dnsmasq now and at boot
+  ansible.builtin.systemd_service:
+    name: dnsmasq
+    enabled: true
+    state: started
+  when: not (ansible_check_mode and _router_dnsmasq_package is changed)
