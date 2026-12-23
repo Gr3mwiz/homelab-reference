@@ -1,0 +1,86 @@
+---
+# SSH keys and sudo of the automation user, the user Ansible logs in as.
+#
+# Safeguard against locking yourself out: a timer on the VM restores the
+# previous keys unless a new login succeeds. Without it, a wrong key list would
+# mean creating the VM again, because no user has a password.
+
+- name: Check that there is at least one SSH key
+  ansible.builtin.assert:
+    that: base_authorized_keys | length > 0
+    fail_msg: Set bootstrap_authorized_keys in the inventory.
+    quiet: true
+
+# "~" is the home directory of the login user, hence no become here.
+- name: Read the current SSH keys
+  ansible.builtin.slurp:
+    src: ~/.ssh/authorized_keys
+  become: false
+  register: _base_current_keys
+
+- name: Replace the SSH keys
+  when: _base_current_keys.content | b64decode != _base_new_keys
+  vars:
+    # The whole file is replaced, so only the listed keys can log in.
+    _base_new_keys: "{{ base_authorized_keys | join('\n') }}\n"
+    _base_keys_file: "{{ _base_current_keys.source }}"
+  block:
+    - name: Keep a copy of the previous keys
+      ansible.builtin.command:
+        argv: [cp, --preserve, "{{ _base_keys_file }}", "{{ _base_keys_file }}.previous"]
+      changed_when: true
+
+    # Runs on the VM, so it works even if nobody can log in any more. Without
+    # AccuracySec, systemd may start it up to a minute late.
+    - name: Start a timer that restores the previous keys
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --collect
+          - --unit=ssh-keys-rollback
+          - --on-active=180
+          - --timer-property=AccuracySec=1s
+          - cp
+          - --preserve
+          - "{{ _base_keys_file }}.previous"
+          - "{{ _base_keys_file }}"
+      changed_when: true
+
+    - name: Write the new keys
+      ansible.builtin.copy:
+        content: "{{ _base_new_keys }}"
+        dest: "{{ _base_keys_file }}"
+        mode: "0600"
+      become: false
+
+    - name: Close the current SSH connection
+      ansible.builtin.meta: reset_connection
+
+    - name: Log in again with the new keys
+      ansible.builtin.ping:
+
+    # In check mode, the timer was never started.
+    - name: Keep the new keys by stopping the timer
+      ansible.builtin.systemd_service:
+        name: ssh-keys-rollback.timer
+        state: stopped
+      when: not ansible_check_mode
+
+# Passwordless: the user has no password to type, and only the SSH keys above
+# lead to it.
+- name: Allow the automation user to use sudo
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (role base)
+      {{ ansible_user }} ALL=(ALL:ALL) NOPASSWD: ALL
+    dest: "/etc/sudoers.d/{{ ansible_user }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+# Says the same. One rule in one place is easier to check.
+- name: Remove the sudo rule of cloud-init
+  ansible.builtin.file:
+    path: /etc/sudoers.d/90-cloud-init-users
+    state: absent

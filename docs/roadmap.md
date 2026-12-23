@@ -71,7 +71,8 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 
 ## Phase 4 – Ansible: baseline configuration · `v0.5.0`
 - [x] Inventory generated from OpenTofu outputs: `scripts/tofu-lab.sh` writes it after every `apply`
-- [ ] Role `base`: users, SSH, updates, firewall, time
+- [x] Role `base`: users, SSH, updates, time
+- [ ] Role `base`: firewall on every VM
 - [ ] Tests (Molecule, optional)
 
 ## Phase 5 – OpenStack · `v0.6.0`

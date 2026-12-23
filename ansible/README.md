@@ -16,8 +16,9 @@ ansible/
 ├── playbooks/
 │   ├── ping.yml             # connectivity check, changes nothing
 │   ├── bootstrap.yml        # one-time setup of the automation user
-│   └── site.yml             # main playbook: hosts and router VM
+│   └── site.yml             # main playbook: hosts, router VM, all VMs
 ├── roles/
+│   ├── base/                # what every VM has in common: SSH, updates, time
 │   ├── proxmox_host/        # Proxmox VE host configuration
 │   └── router/              # router VM: firewall, NAT, DNS
 └── collections/             # installed collections (gitignored)
@@ -80,8 +81,9 @@ run, but then each playbook would have to decrypt the state first. To see the re
 uv run --project public ansible-inventory --graph
 ```
 
-**A playbook reaches everything it names.** `site.yml` configures the Proxmox VE hosts and
-the router. Use `--limit proxmox_hosts` or `--limit router` for one of them.
+**A playbook reaches everything it names.** `site.yml` configures the Proxmox VE hosts, the
+router and all VMs. Use `--limit proxmox_hosts`, `--limit vms` or the name of a VM for a part.
+Some tags exist in several roles, so `--tags updates` without `--limit` also updates the host.
 
 ## First connection
 
@@ -243,6 +245,49 @@ To start over with a new VM, see the [runbook](../docs/runbooks/rebuild-router.m
 Status: verified on Debian 13 in December 2026, second run `changed=0`. The
 [network plan](../docs/network.md#how-the-separation-was-checked) lists the checks from a lab VM.
 The rollback was only tested in containers, it has never been needed on the real router.
+
+## All VMs
+
+The `base` role is the last part of `site.yml` and runs on every VM, including the router.
+Cloud-init sets up a VM once, on its first boot; this role is responsible from then on.
+
+| Tag | What it does |
+|---|---|
+| `users` | SSH keys and sudo of the automation user |
+| `ssh` | SSH hardening: keys only, no root login, no X11 |
+| `time` | time zone (`base_timezone`), systemd-timesyncd |
+| `updates` | full upgrade, daily security updates, check for a pending kernel reboot |
+
+```sh
+uv run --project public ansible-playbook public/ansible/playbooks/site.yml --limit vms --check
+uv run --project public ansible-playbook public/ansible/playbooks/site.yml --limit vms
+```
+
+**SSH keys.** The list is `bootstrap_authorized_keys`, the same as for the Proxmox VE hosts. The
+file on the VM is replaced as a whole. A timer on the VM restores the previous keys after three
+minutes unless a new SSH login works, because no user on a VM has a password. If a run fails at
+"Log in again with the new keys", wait three minutes, fix the list and run it again.
+
+New VMs get their first keys from `tofu/lab.tfvars`, so change them there too. OpenTofu then
+updates existing VMs in place. Expect cloud-init to run again on their next boot, which gives
+them a new SSH host key; compare it as in the [runbook](../docs/runbooks/rebuild-router.md) and
+run this role again.
+
+**Daily updates.** `unattended-upgrades` installs security updates and the updates of Debian
+point releases every day, so a VM is not left behind when no playbook runs for weeks. It never
+reboots.
+
+**Reboots.** The role only reports a pending reboot. Allow it for one VM at a time:
+
+```sh
+uv run --project public ansible-playbook public/ansible/playbooks/site.yml \
+  --limit test01 --tags updates -e base_reboot_allowed=true
+```
+
+A reboot of the router cuts off all VMs behind it until it is back.
+
+Status: tested in Ubuntu containers in December 2026, second run `changed=0`, including the
+rollback of the SSH keys.
 
 ## Notifications
 
