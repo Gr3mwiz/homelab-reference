@@ -10,6 +10,11 @@
   ansible.builtin.import_tasks: ssh.yml
   tags: ssh
 
+- name: Configure the firewall
+  ansible.builtin.import_tasks: firewall.yml
+  when: base_firewall_enabled | bool
+  tags: firewall
+
 - name: Configure time zone and time synchronization
   ansible.builtin.import_tasks: time.yml
   tags: time

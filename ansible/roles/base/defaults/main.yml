@@ -6,6 +6,18 @@ base_authorized_keys: "{{ bootstrap_authorized_keys | default([]) }}"
 # Time zone (tz database name, see "timedatectl list-timezones").
 base_timezone: Europe/Berlin
 
+# Firewall of the VM. Off for the router, which has its own rules from the
+# router role.
+base_firewall_enabled: "{{ 'router' not in group_names }}"
+
+# Networks that may log in to the VM with SSH. Required with the firewall; for a
+# VM behind the router, the address of the router in the lab network.
+base_ssh_networks: []
+
+# Further open ports. Everything not listed here is closed. Example:
+#   - { protocol: tcp, port: 9100, from: ["198.51.100.20"] }
+base_firewall_rules: []
+
 # Allow the role to reboot a VM when a newer kernel is installed than the one
 # running. Only for a single run, with -e, and with --limit: a reboot of the
 # router cuts off all VMs behind it.

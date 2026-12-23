@@ -1,0 +1,29 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+#
+# Only incoming traffic is filtered. The first rule that matches decides.
+# Without a match, the policy applies. "inet" = IPv4 and IPv6.
+
+# Replace only this table, not the rules of other software such as Docker. The
+# first line creates the table if it is missing, so that "delete" never fails.
+table inet base
+delete table inet base
+
+table inet base {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        ct state established,related accept
+        ct state invalid drop
+        iifname "lo" accept
+
+        ip saddr { {{ base_ssh_networks | join(', ') }} } tcp dport 22 accept
+        icmp type echo-request accept
+{% for rule in base_firewall_rules %}
+        ip saddr { {{ rule.from | join(', ') }} } {{ rule.protocol }} dport {{ rule.port }} accept
+{% endfor %}
+
+        # The lab has no IPv6. These two only let neighbours find each other.
+        icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
+    }
+}

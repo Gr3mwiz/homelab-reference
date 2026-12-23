@@ -1,0 +1,13 @@
+---
+# Example variables for all VMs. Placeholder values only.
+# Copy next to your real inventory as group_vars/vms.yml.
+
+# Networks that may log in to the VMs with SSH: only the router, which is the
+# jump host. This is its address in the lab network, see docs/network.md.
+base_ssh_networks:
+  - 198.51.100.1/32
+
+# Open ports for a group of VMs belong in group_vars/<group>.yml, for example:
+#
+# base_firewall_rules:
+#   - { protocol: tcp, port: 9100, from: ["198.51.100.20"] }

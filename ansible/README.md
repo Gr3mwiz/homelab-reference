@@ -12,7 +12,8 @@ ansible/
 │   ├── hosts.yml.example    # placeholder inventory (real inventory is never committed)
 │   └── group_vars/
 │       ├── all.yml.example     # placeholder variables (automation user, SSH keys)
-│       └── router.yml.example  # placeholder variables (networks, DNS servers)
+│       ├── router.yml.example  # placeholder variables (networks, DNS servers)
+│       └── vms.yml.example     # placeholder variables (who may log in to the VMs)
 ├── playbooks/
 │   ├── ping.yml             # connectivity check, changes nothing
 │   ├── bootstrap.yml        # one-time setup of the automation user
@@ -255,6 +256,7 @@ Cloud-init sets up a VM once, on its first boot; this role is responsible from t
 |---|---|
 | `users` | SSH keys and sudo of the automation user |
 | `ssh` | SSH hardening: keys only, no root login, no X11 |
+| `firewall` | nftables rules for incoming traffic, not on the router |
 | `time` | time zone (`base_timezone`), systemd-timesyncd |
 | `updates` | full upgrade, daily security updates, check for a pending kernel reboot |
 
@@ -273,6 +275,24 @@ updates existing VMs in place. Expect cloud-init to run again on their next boot
 them a new SSH host key; compare it as in the [runbook](../docs/runbooks/rebuild-router.md) and
 run this role again.
 
+**Firewall.** The router separates the lab from the outside, but traffic between two lab VMs
+never passes through it. So every VM closes everything except ping and SSH from
+`base_ssh_networks`. Set that variable in `group_vars/vms.yml`, see
+`inventory/group_vars/vms.yml.example`; it is the address of the router in the lab network,
+because the router is the jump host. Outgoing traffic is not filtered.
+
+Open the ports of a service in the `group_vars` of its group:
+
+```yaml
+base_firewall_rules:
+  - { protocol: tcp, port: 9100, from: ["198.51.100.20"] }
+```
+
+If a VM is in several groups that set this list, only one of them counts, because Ansible does
+not merge lists. The role only manages its own table, so rules of other software such as Docker
+stay as they are. A container port published by Docker does not pass through these rules.
+Protection against locking yourself out works as on the [router](#router).
+
 **Daily updates.** `unattended-upgrades` installs security updates and the updates of Debian
 point releases every day, so a VM is not left behind when no playbook runs for weeks. It never
 reboots.
@@ -286,8 +306,8 @@ uv run --project public ansible-playbook public/ansible/playbooks/site.yml \
 
 A reboot of the router cuts off all VMs behind it until it is back.
 
-Status: tested in Ubuntu containers in December 2026, second run `changed=0`, including the
-rollback of the SSH keys.
+Status: users, SSH, time, updates and the reboot are verified on Debian 13 in December 2026,
+second run `changed=0`. The firewall and both rollbacks were tested in Ubuntu containers.
 
 ## Notifications
 
