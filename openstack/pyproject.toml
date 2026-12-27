@@ -1,0 +1,15 @@
+[project]
+name = "homelab-reference-openstack"
+version = "0.0.0"
+description = "Pinned Kolla-Ansible tooling (not a Python package)"
+requires-python = ">=3.13,<3.14"
+# Apart from the main environment, because Kolla-Ansible needs an older
+# ansible-core. See docs/adr/0007-openstack-release-and-guest-system.md.
+dependencies = [
+  "kolla-ansible==23.0.0", # OpenStack 2026.2
+  "ansible-core==2.21.7",
+]
+
+[tool.uv]
+package = false
+required-version = ">=0.14.0"

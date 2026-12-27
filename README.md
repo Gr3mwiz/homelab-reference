@@ -28,6 +28,7 @@ See the [roadmap](docs/roadmap.md) for the phases, and the
 docs/            ADRs, runbooks, network plan, roadmap
 tofu/            modules/ and environments/
 ansible/         roles/, playbooks/, inventory examples
+openstack/       Kolla-Ansible: pinned tooling and example settings
 scripts/         helper scripts (read-only diagnostics etc.)
 .github/         CI workflows
 ```
@@ -78,6 +79,8 @@ Then create VMs with OpenTofu: connection to the host, encrypted state, cloud im
 VM module are described in [`tofu/README.md`](tofu/README.md). The first VM is the router: see
 the [network plan](docs/network.md) and the [`router` role](ansible/README.md#router). Every VM
 then gets the [`base` role](ansible/README.md#all-vms).
+
+OpenStack is work in progress, see [`openstack/README.md`](openstack/README.md).
 
 ## How this was built
 

@@ -1,0 +1,23 @@
+---
+# Collections for Kolla-Ansible 23.0.0, pinned. The allowed ranges are in
+# requirements.yml and requirements-core.yml of Kolla-Ansible. This file replaces
+# "kolla-ansible install-deps", which would install whatever is newest today.
+collections:
+  # Not on Ansible Galaxy. Commit of the branch stable/2026.2.
+  - name: https://github.com/openstack/ansible-collection-kolla
+    type: git
+    version: c51c78dfc98cb9fd2ce505072047ed9f0a422fcc
+  - name: ansible.netcommon
+    version: "8.8.1"
+  - name: ansible.posix
+    version: "2.2.2"
+  - name: ansible.utils
+    version: "6.1.1"
+  - name: community.crypto
+    version: "3.7.0"
+  - name: community.docker
+    version: "5.4.2"
+  - name: community.general
+    version: "13.5.2"
+  - name: containers.podman
+    version: "1.21.2"
