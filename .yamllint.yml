@@ -5,6 +5,7 @@ extends: default
 ignore: |
   .venv/
   ansible/collections/
+  openstack/collections/
 
 rules:
   # Cloud-init files must start with exactly "#cloud-config".

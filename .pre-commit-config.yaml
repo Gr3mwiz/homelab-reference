@@ -29,7 +29,7 @@ repos:
         entry: scripts/check-real-data.sh
         language: script
         types: [text]
-        exclude: ^(uv\.lock|scripts/check-real-data\.sh)$
+        exclude: ^((openstack/)?uv\.lock|scripts/check-real-data\.sh)$
 
       - id: yamllint
         name: yamllint

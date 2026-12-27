@@ -53,6 +53,7 @@ Git submodule. Provide `*.example` files (e.g. `terraform.tfvars.example`,
 docs/            ADRs, runbooks, network plan, roadmap
 tofu/            modules/ and environments/
 ansible/         roles/, playbooks/, inventory examples
+openstack/       Kolla-Ansible: pinned tooling and example settings
 scripts/         helper scripts (read-only diagnostics etc.)
 .github/         CI workflows
 ```

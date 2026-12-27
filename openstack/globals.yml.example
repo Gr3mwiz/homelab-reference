@@ -1,0 +1,35 @@
+---
+# Settings for Kolla-Ansible that differ from its defaults. Copy this file to
+# openstack/globals.yml in the private repository and fill in the real values.
+# All options, with explanations:
+# https://docs.openstack.org/kolla-ansible/2026.2/
+
+# Container images based on the same distribution as the VM (ADR-0007).
+kolla_base_distro: debian
+
+# The ready-made images on quay.io are rebuilt regularly, and Kolla offers them for
+# testing only. Without this line, prechecks stops. Fine for a lab; a production
+# environment builds its own images and keeps them in its own registry.
+kolla_test_images: true
+
+# First network card: APIs, database and SSH.
+network_interface: eth0
+
+# Second network card: the provider network. Has no address, OpenStack takes it
+# over. See the role openstack_host.
+neutron_external_interface: ens19
+
+# Address at which HAProxy accepts all API requests. Must be a free address in
+# the network of eth0, not the address of the VM itself.
+kolla_internal_vip_address: 198.51.100.21
+
+# Hardware virtualization for the instances. Needs cpu_type = "host" for the VM.
+nova_compute_virt_type: kvm
+
+# Left out to save memory. Both can be switched on later.
+enable_heat: false # templates for whole environments
+enable_fluentd: false # log collector
+
+# Processes per service. The default is up to 5 and 3, meant for many users.
+openstack_service_workers: 2
+openstack_service_rpc_workers: 2

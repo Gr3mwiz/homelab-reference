@@ -1,7 +1,7 @@
 ---
 # Dependabot version updates. Commit prefixes keep PR titles in Conventional
 # Commits format, so they pass the CI title check.
-# Not covered by Dependabot: .mise.toml and ansible/requirements.yml
+# Not covered by Dependabot: .mise.toml and both requirements.yml
 # (planned: Renovate in phase 8).
 version: 2
 
@@ -15,6 +15,22 @@ updates:
       include: scope
     groups:
       github-actions:
+        patterns: ["*"]
+
+  # Kolla-Ansible and its ansible-core. New major versions are a new OpenStack
+  # release and need an upgrade of the installation, so they are left out.
+  - package-ecosystem: uv
+    directory: /openstack
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    ignore:
+      - dependency-name: kolla-ansible
+        update-types: ["version-update:semver-major"]
+    groups:
+      kolla-ansible:
         patterns: ["*"]
 
   - package-ecosystem: uv

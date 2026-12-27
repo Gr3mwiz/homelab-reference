@@ -85,6 +85,7 @@ __pycache__/
 .ansible/
 ansible/collections/ansible_collections/
 ansible/.cache/
+openstack/collections/
 
 # pre-commit / linters
 .pre-commit-cache/

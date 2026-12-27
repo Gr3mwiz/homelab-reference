@@ -78,7 +78,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] Resource check: start with 32 GB, no RAM upgrade for now
 - [x] Guest OS and Kolla-Ansible release: [ADR-0007](adr/0007-openstack-release-and-guest-system.md)
 - [x] All-in-one VM via OpenTofu (host CPU type, two NICs)
-- [ ] Kolla-Ansible: `globals.yml.example` public, real values and `passwords.yml` private
+- [x] Kolla-Ansible: `globals.yml.example` public, real values and passwords private, see [`openstack/README.md`](../openstack/README.md)
 - [ ] Deployment and smoke test (image, network, instance, floating IP)
 
 ## Phase 6 – Workloads on OpenStack · `v0.7.0`

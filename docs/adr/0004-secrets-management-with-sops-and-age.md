@@ -44,7 +44,8 @@ Use **SOPS with age** for all secrets in the private repository.
   written to `*.tfvars` in plain text. Protecting the state itself is decided separately
   in phase 2.
 - **Kolla-Ansible:** `passwords.yml` is stored SOPS-encrypted and decrypted only for the
-  duration of a run (`sops exec-file`).
+  duration of a run (`scripts/kolla-lab.sh`; `sops exec-file` does not work, because
+  Kolla-Ansible only reads the file from its configuration directory).
 - **Tooling:** `sops` and `age` are pinned in `.mise.toml`, `community.sops` in
   `ansible/requirements.yml`.
 
