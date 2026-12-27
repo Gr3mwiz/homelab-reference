@@ -1,10 +1,22 @@
 ---
+# Pinned Ansible collections, straight from their GitHub repositories. With
+# Ansible Galaxy as source, an outage there (HTTP 503) stops CI and every new clone.
+# Each version is the commit of a release tag, because tags can be moved.
+# Dependencies must be listed too, otherwise ansible-galaxy asks Galaxy for them.
 collections:
-  - name: community.proxmox
-    version: "2.1.0"
-  - name: community.general
-    version: "14.1.0"
-  - name: ansible.posix
-    version: "2.2.2"
-  - name: community.sops
-    version: "2.5.2"
+  - name: https://github.com/ansible-collections/community.proxmox
+    type: git
+    version: db51fb20d0188635f8a411e28acbdf87d08d0def # 2.1.0
+  - name: https://github.com/ansible-collections/community.general
+    type: git
+    version: cc761228a823927e5e9e85a6d8b0683aa0269ddd # 14.1.0
+  # Dependency of community.general.
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5
+  - name: https://github.com/ansible-collections/ansible.posix
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c # 2.2.2
+  - name: https://github.com/ansible-collections/community.sops
+    type: git
+    version: 1fafe5529a53e5900db9995b5b5ef60fd944d9b7 # 2.5.2
