@@ -20,20 +20,24 @@
 # No become: sudo would drop the SSH_CONNECTION variable.
 - name: Check the connection and the network cards
   ansible.builtin.command:
-    argv: "{{ ['python3', '-c', _router_check_script, router_lab_interface, router_lab_network] + router_management_networks }}"
+    argv: "{{ ['python3', '-c', _router_check_script, _router_inner_networks | to_json] + router_management_networks }}"
   vars:
+    _router_inner_networks: >-
+      {{ {router_lab_interface: router_lab_network}
+         | combine({router_provider_interface: router_provider_network} if router_provider_network else {}) }}
     _router_check_script: |
       import ipaddress, json, os, subprocess, sys
-      lab_interface, lab_network = sys.argv[1], ipaddress.ip_network(sys.argv[2])
-      management = [ipaddress.ip_network(n) for n in sys.argv[3:]]
+      inner_networks = json.loads(sys.argv[1])
+      management = [ipaddress.ip_network(n) for n in sys.argv[2:]]
       client = ipaddress.ip_address(os.environ["SSH_CONNECTION"].split()[0])
       if not any(client in n for n in management):
           sys.exit(f"{client} is not in router_management_networks")
-      output = subprocess.check_output(["ip", "-json", "-4", "address"])
-      lab = [i["ifname"] for i in json.loads(output) for a in i["addr_info"]
-             if ipaddress.ip_address(a["local"]) in lab_network]
-      if lab != [lab_interface]:
-          sys.exit(f"{lab_network} should be on {lab_interface} only, found on: {lab}")
+      addresses = json.loads(subprocess.check_output(["ip", "-json", "-4", "address"]))
+      for interface, network in inner_networks.items():
+          found = [i["ifname"] for i in addresses for a in i["addr_info"]
+                   if ipaddress.ip_address(a["local"]) in ipaddress.ip_network(network)]
+          if found != [interface]:
+              sys.exit(f"{network} should be on {interface} only, found on: {found}")
   become: false
   changed_when: false
   check_mode: false

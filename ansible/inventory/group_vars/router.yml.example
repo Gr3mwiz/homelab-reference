@@ -6,6 +6,9 @@
 # Network of the lab VMs.
 router_lab_network: 198.51.100.0/24
 
+# Provider network of OpenStack. Leave it out if the router has no third card.
+router_provider_network: 203.0.113.0/24
+
 # Networks that may reach the router with SSH and ping. Must contain the control
 # node, otherwise the role stops. The lab cannot reach these networks.
 router_management_networks:

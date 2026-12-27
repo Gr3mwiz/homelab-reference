@@ -6,8 +6,7 @@ the network the Proxmox VE host is connected to. The reasons for this design are
 
 > **Status:** The bridges are created by the `proxmox_host` role, see
 > [`ansible/README.md`](../ansible/README.md#host-configuration), the router VM by OpenTofu, and
-> its rules by the [`router` role](../ansible/README.md#router). The provider network
-> follows in Phase 5, see the [roadmap](roadmap.md).
+> its rules by the [`router` role](../ansible/README.md#router).
 
 All addresses are documentation ranges (RFC 5737). Real ones are in the private repository.
 
@@ -32,13 +31,13 @@ flowchart TB
     pve -- "192.0.2.10" --- up
     up -- "192.0.2.2" --- rt
     rt -- "198.51.100.1" --- lab
-    rt -. "203.0.113.1" .- prov
+    rt -- "203.0.113.1" --- prov
     lab --- vms
-    lab -.- aio
-    prov -.- aio
+    lab --- aio
+    prov --- aio
 ```
 
-Boxes with double sides are networks. Dashed lines are added in Phase 5.
+Boxes with double sides are networks.
 
 ## Networks
 
@@ -46,7 +45,7 @@ Boxes with double sides are networks. Dashed lines are added in Phase 5.
 |---|---|---|---|---|
 | Upstream | `vmbr0` | `192.0.2.0/24` | `192.0.2.2` | Existing network with the host and the way to the internet |
 | Lab | `vmbr1` | `198.51.100.0/24` | `198.51.100.1` | All lab VMs, including the management side of OpenStack |
-| OpenStack provider | `vmbr2` | `203.0.113.0/24` | `203.0.113.1` (Phase 5) | Floating IPs of OpenStack instances |
+| OpenStack provider | `vmbr2` | `203.0.113.0/24` | `203.0.113.1` | Floating IPs of OpenStack instances |
 
 - **A bridge is a virtual switch inside the host.** `vmbr0` is connected to the network card.
   `vmbr1` and `vmbr2` have no physical port, so traffic can only leave them through `rt01`.
@@ -62,6 +61,8 @@ Boxes with double sides are networks. Dashed lines are added in Phase 5.
   upstream router, or reserved there.
 - **Lab VMs get static addresses** from cloud-init, with `rt01` as gateway and DNS server.
   There is no DHCP server.
+- **OpenStack uses its card in the provider network without an address.** It hands out the
+  floating IPs itself. `203.0.113.1` is the gateway and DNS server of that network.
 - **IPv4 only.** `rt01` does not forward IPv6. It may still get an IPv6 address of its own from
   the upstream router. The firewall therefore covers IPv6 too and accepts only the messages
   that keep that address working, no SSH and no ping.
@@ -76,9 +77,13 @@ Everything is denied unless a row allows it. Replies to allowed connections alwa
 | Lab | Upstream and all other private networks | **No** |
 | Lab | `rt01` | DNS and ping |
 | Upstream | `rt01` | SSH and ping |
-| Upstream | Lab | No direct access, see below |
+| Upstream | Lab, provider | No direct access, see below |
+| Provider | Internet | Yes, with NAT behind the upstream address of `rt01` |
+| Provider | Lab, upstream and all other private networks | **No** |
+| Provider | `rt01` | DNS and ping |
+| Lab | Provider | **No** |
 | Lab VM | Another lab VM | Only ping and the ports opened for it, enforced by the VM itself |
-| `rt01` | Lab, upstream, internet | Yes: jump host, DNS forwarding, updates |
+| `rt01` | Lab, provider, upstream, internet | Yes: jump host, DNS forwarding, updates |
 
 - **Order matters.** To the router, the upstream network is just another destination on the
   way to the internet. The rule that blocks private networks must come before the rule that
@@ -90,7 +95,8 @@ Everything is denied unless a row allows it. Replies to allowed connections alwa
 - **What the rules cannot see:** the public address of the upstream router is part of the
   internet. If that router offers a service on this address to its own network as well, the lab
   can reach it there. Keep remote access and port forwardings on it off, or protected.
-- The rules for the provider network are decided in Phase 5.
+- **Instances are the least trusted part.** They may run anything, so they get the same limits as
+  lab VMs and cannot reach the lab, where the OpenStack APIs are.
 
 ## Access from the control node
 
@@ -112,7 +118,8 @@ node. Agent forwarding is not needed.
 
 Nothing has to change on the upstream router, and no rule from upstream to the lab is needed:
 from the VM's point of view, the connection comes from `rt01`. Web interfaces can be reached
-the same way with an SSH tunnel (`ssh -L`).
+the same way with an SSH tunnel (`ssh -L`). Instances with a floating IP work like lab VMs:
+`ssh -J rt01 <user>@<floating IP>`.
 
 ## How the separation was checked
 

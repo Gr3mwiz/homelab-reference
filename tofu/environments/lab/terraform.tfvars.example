@@ -18,6 +18,8 @@ vms = {
     network_interfaces = [
       { bridge = "vmbr0", ipv4_address = "192.0.2.2/24", ipv4_gateway = "192.0.2.1" },
       { bridge = "vmbr1", ipv4_address = "198.51.100.1/24" },
+      # Provider network of OpenStack.
+      { bridge = "vmbr2", ipv4_address = "203.0.113.1/24" },
     ]
   }
   # Everything else has a default, see variables.tf.

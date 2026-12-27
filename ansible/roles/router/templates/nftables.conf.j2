@@ -9,6 +9,10 @@ flush ruleset
 define upstream = "{{ router_upstream_interface }}"
 define lab = "{{ router_lab_interface }}"
 define lab_network = {{ router_lab_network }}
+{% if router_provider_network %}
+define provider = "{{ router_provider_interface }}"
+define provider_network = {{ router_provider_network }}
+{% endif %}
 
 table inet router {
     # May use SSH and ping on the router.
@@ -19,7 +23,7 @@ table inet router {
         elements = { {{ router_management_networks | join(', ') }} }
     }
 
-    # Not reachable from the lab.
+    # Not reachable from the networks behind the router.
     set blocked {
         type ipv4_addr
         flags interval
@@ -41,10 +45,16 @@ table inet router {
         iifname $lab ip saddr $lab_network udp dport 53 accept
         iifname $lab ip saddr $lab_network tcp dport 53 accept
         iifname $lab ip saddr $lab_network icmp type echo-request accept
+{% if router_provider_network %}
+
+        iifname $provider ip saddr $provider_network udp dport 53 accept
+        iifname $provider ip saddr $provider_network tcp dport 53 accept
+        iifname $provider ip saddr $provider_network icmp type echo-request accept
+{% endif %}
 
         # The router may get an IPv6 address from upstream. These messages keep
         # it working for outgoing connections; nothing else is open over IPv6.
-        # Not from the lab: a VM could pose as a router there.
+        # Not from the other networks: a VM could pose as a router there.
         iifname $upstream icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
     }
 
@@ -59,13 +69,22 @@ table inet router {
         # "reject" tells the VM at once, "drop" would let it wait.
         iifname $lab ip daddr @blocked counter reject with icmpx admin-prohibited
         iifname $lab oifname $upstream ip saddr $lab_network accept
+{% if router_provider_network %}
+
+        # The lab is a private network too, so instances cannot reach it.
+        iifname $provider ip daddr @blocked counter reject with icmpx admin-prohibited
+        iifname $provider oifname $upstream ip saddr $provider_network accept
+{% endif %}
     }
 
-    # Lab VMs use the address of the router on the way out, so that replies
+    # On the way out, everything uses the address of the router, so that replies
     # find the way back.
     chain postrouting {
         type nat hook postrouting priority srcnat; policy accept;
 
         oifname $upstream ip saddr $lab_network masquerade
+{% if router_provider_network %}
+        oifname $upstream ip saddr $provider_network masquerade
+{% endif %}
     }
 }

@@ -1,6 +1,6 @@
 ---
-# DNS forwarder for the lab. Lab VMs cannot reach the DNS server in the upstream
-# network, so the router asks on their behalf. dnsmasq could also hand out
+# DNS forwarder for the networks behind the router. They cannot reach the DNS
+# server in the upstream network, so the router asks on their behalf. dnsmasq could also hand out
 # addresses (DHCP), but that is off unless configured.
 
 - name: Check that a DNS server is set

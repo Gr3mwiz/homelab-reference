@@ -8,15 +8,21 @@ router_lab_interface: eth1
 # e.g. "198.51.100.0/24".
 router_lab_network: ""
 
+# Provider network of OpenStack, the network of the floating IPs. Optional: the
+# router ignores the third card as long as router_provider_network is empty.
+# E.g. "203.0.113.0/24".
+router_provider_interface: eth2
+router_provider_network: ""
+
 # Networks that may reach the router with SSH and ping. Required; must contain
-# the control node. The lab cannot reach them.
+# the control node. The networks behind the router cannot reach them.
 router_management_networks: []
 
-# DNS servers the router asks on behalf of the lab. Required, e.g. the address
+# DNS servers the router asks on behalf of the networks behind it. Required, e.g. the address
 # of the upstream router.
 router_dns_servers: []
 
-# Further networks the lab cannot reach: everything that is not the internet.
+# Further networks the lab and the provider network cannot reach: everything that is not the internet.
 router_blocked_networks:
   - 10.0.0.0/8 # private networks (RFC 1918) - real-data: allow
   - 172.16.0.0/12 # real-data: allow

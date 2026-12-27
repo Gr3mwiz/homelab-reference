@@ -214,7 +214,7 @@ the second part of `site.yml`.
 | Tag | What it does |
 |---|---|
 | `firewall` | nftables rules, NAT, IPv4 forwarding |
-| `dns` | dnsmasq as DNS forwarder for the lab |
+| `dns` | dnsmasq as DNS forwarder for the lab and the provider network |
 
 **Inventory.** The VM comes from OpenTofu, see [Inventory](#inventory). Set the variables in
 `group_vars/router.yml`, see `inventory/group_vars/router.yml.example`. Without `--limit`, the
@@ -228,12 +228,17 @@ Repeat it without `--check` to apply the changes. `bootstrap.yml` leaves VMs out
 cloud-init has already created the automation user.
 
 **Protection against locking yourself out.** The role stops if the control node is not in
-`router_management_networks`, or if the lab network is on the wrong network card. New rules are
+`router_management_networks`, or if a network is on the wrong network card. New rules are
 checked first and loaded in one step. A timer on the router restores the previous rules after
 three minutes unless a new SSH login works. Only then are they saved for the next boot. If a run
 fails at "Log in again through the firewall", wait three minutes, fix the rules and run it again.
 
 **Order.** Forwarding is switched on after the rules are active, never before.
+
+**Provider network.** Optional. With `router_provider_network`, the router also serves the network
+of the OpenStack floating IPs on its third card. To add the card to an existing router, put it in
+`tofu/lab.tfvars` and [rebuild the VM](../docs/runbooks/rebuild-router.md): cloud-init only sets up
+network cards on the first boot.
 
 Useful commands on the router:
 
