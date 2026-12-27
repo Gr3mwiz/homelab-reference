@@ -35,14 +35,13 @@ require() {
     done
 }
 
-# Run a program from the pinned environment of Kolla-Ansible.
+# Run a program from the pinned environment of Kolla-Ansible. The private
+# repository sets both variables for the playbooks in ansible/. "env" has to come
+# after uv: if uv is started through mise, mise sets them again.
 run() {
-    uv run --frozen --quiet --project "$openstack_dir" "$@"
+    uv run --frozen --quiet --project "$openstack_dir" \
+        env -u ANSIBLE_INVENTORY ANSIBLE_CONFIG="$openstack_dir/ansible.cfg" "$@"
 }
-
-# The private repository sets both variables for the playbooks in ansible/.
-export ANSIBLE_CONFIG="$openstack_dir/ansible.cfg"
-unset ANSIBLE_INVENTORY
 
 if [[ "$1" == "install-deps" ]]; then
     run ansible-galaxy collection install \
