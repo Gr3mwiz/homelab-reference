@@ -5,7 +5,7 @@ that VM. Reasons: [ADR-0003](../docs/adr/0003-openstack-with-kolla-ansible.md) (
 [ADR-0007](../docs/adr/0007-openstack-release-and-guest-system.md) (release, guest system).
 
 ```
-pyproject.toml, uv.lock   pinned Kolla-Ansible, apart from the main environment
+pyproject.toml, uv.lock   pinned Kolla-Ansible and OpenStack client, apart from the main environment
 requirements.yml          pinned Ansible collections for it
 ansible.cfg               Ansible settings, used for Kolla-Ansible only
 globals.yml.example       settings of the installation, with example addresses
@@ -49,6 +49,8 @@ to run a second time, because new passwords would not fit a running OpenStack.
 ```sh
 public/scripts/kolla-lab.sh bootstrap-servers   # install Docker on the VM
 public/scripts/kolla-lab.sh prechecks           # only checks, changes nothing
+public/scripts/kolla-lab.sh pull                # download the container images
+public/scripts/kolla-lab.sh deploy              # configure and start all services
 ```
 
 Everything after the script name is passed on to `kolla-ansible`.
@@ -70,10 +72,23 @@ if `kolla_test_images` is set, which is a deliberate choice for this lab.
 passes them on, Keepalived sets the address on the VM. One VM could do without both, but Kolla
 does not recommend or test that, and larger installations work the same way.
 
+## Command line
+
+```sh
+public/scripts/openstack-lab.sh service list
+```
+
+`scripts/openstack-lab.sh` passes everything on to the client `openstack`, as user `admin`. The
+firewall of the VM only lets SSH in, so the script opens an SSH connection through the router and
+sends the requests through it (SOCKS proxy). No API port has to be opened.
+
+The login data is built in memory for each run, from `globals.yml` and the encrypted passwords.
+`kolla-ansible post-deploy` would write it to files instead, which is why it is not used here.
+
 ## Update
 
 Kolla-Ansible, `ansible-core` and the collections belong together. For a new release, compare
 `requirements.yml` with `requirements.yml` and `requirements-core.yml` of Kolla-Ansible, which
 are in `openstack/.venv/share/kolla-ansible/`.
 
-Status: not deployed yet. In December 2026, `prechecks` passed against an Ubuntu 24.04 container.
+Status: deployed on Debian 13 in December 2026, all containers healthy.

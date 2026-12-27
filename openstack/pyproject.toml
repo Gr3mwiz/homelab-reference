@@ -1,13 +1,15 @@
 [project]
 name = "homelab-reference-openstack"
 version = "0.0.0"
-description = "Pinned Kolla-Ansible tooling (not a Python package)"
+description = "Pinned OpenStack tooling (not a Python package)"
 requires-python = ">=3.13,<3.14"
 # Apart from the main environment, because Kolla-Ansible needs an older
 # ansible-core. See docs/adr/0007-openstack-release-and-guest-system.md.
 dependencies = [
   "kolla-ansible==23.0.0", # OpenStack 2026.2
   "ansible-core==2.21.7",
+  "python-openstackclient==10.8.0", # used by scripts/openstack-lab.sh
+  "pysocks==1.7.1", # lets the client use the SSH connection as proxy
 ]
 
 [tool.uv]
