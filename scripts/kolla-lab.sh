@@ -84,22 +84,34 @@ sops decrypt "$passwords_file" > "$config_dir/passwords.yml"
 
 # vms.json says how to reach the VM. The groups come from the all-in-one example
 # of the installed release, so they always match it. The example expects
-# OpenStack on the control node; put the VM there instead. Only the group
-# "deployment" stays, because that is the control node.
-cp "$vms_file" "$config_dir/vms.json"
-run python - "$vms_file" "$share_dir/ansible/inventory/all-in-one" > "$config_dir/all-in-one" << 'EOF'
+# OpenStack on the control node; put the VM there instead.
+# Some commands, "destroy" for example, run on every host of the inventory. So
+# it holds the VM only: no other VMs, and not the control node either.
+run python - "$vms_file" "$share_dir/ansible/inventory/all-in-one" "$config_dir" << 'EOF'
 import json, sys
 
-hosts = list(json.load(open(sys.argv[1])).get("openstack", {}).get("hosts", {}))
+vms_file, example_file, config_dir = sys.argv[1:]
+groups = json.load(open(vms_file))
+hosts = list(groups.get("openstack", {}).get("hosts", {}))
 if len(hosts) != 1:
     sys.exit(f"Expected exactly one VM in the group openstack, found {len(hosts)}.")
+vm = hosts[0]
+
+only_vm = {}
+for name, group in groups.items():
+    if vm in group["hosts"]:
+        only_vm[name] = {"hosts": {vm: group["hosts"][vm]}}
+with open(f"{config_dir}/vms.json", "w") as inventory:
+    json.dump(only_vm, inventory)
+
 group = ""
-for line in open(sys.argv[2]):
-    if line.startswith("["):
-        group = line.strip()
-    if line.startswith("localhost") and group != "[deployment]":
-        line = hosts[0] + "\n"
-    print(line, end="")
+with open(f"{config_dir}/all-in-one", "w") as inventory:
+    for line in open(example_file):
+        if line.startswith("["):
+            group = line.strip()
+        if line.startswith("localhost"):
+            line = "" if group == "[deployment]" else vm + "\n"
+        inventory.write(line)
 EOF
 
 run kolla-ansible "$1" --configdir "$config_dir" \
