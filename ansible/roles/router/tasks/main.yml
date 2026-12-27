@@ -1,6 +1,6 @@
 ---
-# Entry point of the router role: connects the lab network to the internet, but
-# not to the upstream network. Rules and reasons are in docs/network.md.
+# Entry point of the router role: connects the networks behind it to the internet,
+# but not to the upstream network. Rules and reasons are in docs/network.md.
 
 - name: Configure the firewall and forwarding
   ansible.builtin.import_tasks: firewall.yml

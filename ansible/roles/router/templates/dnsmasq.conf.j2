@@ -1,8 +1,11 @@
 # {{ ansible_managed }}
 
-# Answer on the lab network only. bind-dynamic also works if the network card
-# appears after dnsmasq has started.
+# Answer on the networks behind the router only. bind-dynamic also works if a
+# network card appears after dnsmasq has started.
 interface={{ router_lab_interface }}
+{% if router_provider_network %}
+interface={{ router_provider_interface }}
+{% endif %}
 except-interface=lo
 bind-dynamic
 
