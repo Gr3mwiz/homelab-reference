@@ -85,6 +85,16 @@ sends the requests through it (SOCKS proxy). No API port has to be opened.
 The login data is built in memory for each run, from `globals.yml` and the encrypted passwords.
 `kolla-ansible post-deploy` would write it to files instead, which is why it is not used here.
 
+## Reboot of the VM
+
+The containers start by themselves; wait a few minutes until all are healthy. Instances stay off
+until they are started again (`server start`).
+
+| Symptom after a reboot | Look at |
+|---|---|
+| The APIs do not answer | `ip -br address show eth0` on the VM must list `kolla_internal_vip_address` too. If not: is `sysctl net.ipv4.ip_nonlocal_bind` 1? |
+| Nova and Neutron are unhealthy, the APIs answer | RabbitMQ: `getent hosts os-aio01` on the VM must not say `127.0.1.1` |
+
 ## Update
 
 Kolla-Ansible, `ansible-core` and the collections belong together. For a new release, compare

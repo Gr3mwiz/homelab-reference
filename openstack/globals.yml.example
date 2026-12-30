@@ -26,6 +26,10 @@ kolla_internal_vip_address: 198.51.100.21
 # Hardware virtualization for the instances. Needs cpu_type = "host" for the VM.
 nova_compute_virt_type: kvm
 
+# Kernel settings of Kolla. Its default is /etc/sysctl.conf, which Debian 13 no
+# longer reads at boot. Without them, HAProxy does not start after a reboot.
+kolla_sysctl_conf_path: /etc/sysctl.d/99-kolla.conf
+
 # Left out to save memory. Both can be switched on later.
 enable_heat: false # templates for whole environments
 enable_fluentd: false # log collector
