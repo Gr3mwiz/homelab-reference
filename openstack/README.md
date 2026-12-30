@@ -93,7 +93,11 @@ until they are started again (`server start`).
 | Symptom after a reboot | Look at |
 |---|---|
 | The APIs do not answer | `ip -br address show eth0` on the VM must list `kolla_internal_vip_address` too. If not: is `sysctl net.ipv4.ip_nonlocal_bind` 1? |
-| Nova and Neutron are unhealthy, the APIs answer | RabbitMQ: `getent hosts os-aio01` on the VM must not say `127.0.1.1` |
+| Nova and Neutron are unhealthy, the APIs answer | RabbitMQ: `getent ahostsv4 os-aio01` on the VM must not say `127.0.1.1` |
+
+A container gets its copy of `/etc/hosts` when it starts. After a change to that file on the VM,
+running containers still use the old one. If `deploy` then fails at "Ensure RabbitMQ users exist",
+run `systemctl restart kolla-kolla_toolbox-container` on the VM and repeat it.
 
 ## Update
 
@@ -101,4 +105,5 @@ Kolla-Ansible, `ansible-core` and the collections belong together. For a new rel
 `requirements.yml` with `requirements.yml` and `requirements-core.yml` of Kolla-Ansible, which
 are in `openstack/.venv/share/kolla-ansible/`.
 
-Status: deployed on Debian 13 in December 2026, all containers healthy.
+Status: deployed on Debian 13 in December 2026, all containers healthy, also after a reboot of the
+VM.
