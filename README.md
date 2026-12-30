@@ -15,12 +15,80 @@ explainable.
 
 ## Status
 
-Phase 4 (baseline configuration) is complete and released as `v0.5.0`: OpenTofu writes the
-Ansible inventory after every `apply`, and one playbook run gives a new VM hardened SSH, daily
-security updates and its own firewall. That firewall also blocks traffic between VMs in the lab,
-which the router never sees. Next up: Phase 5 – OpenStack in a single VM with Kolla-Ansible.
-See the [roadmap](docs/roadmap.md) for the phases, and the
-[milestones](https://github.com/Gr3mwiz/homelab-reference/milestones) for open work.
+OpenStack runs in a single VM, installed by Kolla-Ansible. A first instance was reachable through
+a floating IP and had internet access, but could not reach the lab or the network of the Proxmox
+VE host. After a reboot of the VM, all services come back without manual steps. Next up:
+Phase 6 – workloads on OpenStack, as code. See the [roadmap](docs/roadmap.md) for the phases, and
+the [milestones](https://github.com/Gr3mwiz/homelab-reference/milestones) for open work.
+
+## Architecture
+
+```mermaid
+flowchart TB
+    control["Control node<br/>OpenTofu, Ansible, Kolla-Ansible"]
+    internet(["Internet"])
+
+    subgraph pve["Proxmox VE host"]
+        rt["rt01<br/>router and firewall<br/>Debian, nftables"]
+        lab[["Lab network"]]
+        prov[["Provider network"]]
+        vms["Lab VMs"]
+        subgraph aio["os-aio01"]
+            services["OpenStack services<br/>in containers"]
+            instances["Instances"]
+        end
+    end
+
+    control -- "OpenTofu: creates VMs" --> pve
+    control -- "SSH, jump host" --> rt
+    internet --- rt
+    rt --- lab
+    rt --- prov
+    lab --- vms
+    lab --- services
+    prov -- "floating IPs" --- instances
+```
+
+- **OpenTofu** creates the VMs through the API of Proxmox VE, with a token that has only the
+  rights it needs.
+- **Ansible** configures the host, the router and all VMs over SSH. **Kolla-Ansible** installs
+  OpenStack the same way.
+- **The router is the only way out.** VMs and instances reach the internet, but no private
+  networks outside their own. Networks, rules and tests are in the [network plan](docs/network.md).
+
+## Key decisions
+
+Three choices that shape the lab, each with its price. All decisions are in
+[`docs/adr/`](docs/adr/).
+
+**Router: Debian with nftables, not OPNsense.** The router uses the same image, the same
+OpenTofu module and the same Ansible tooling as every other VM. It has been rebuilt from code
+twice, and Git shows who changed which rule and when. OPNsense can be automated too, but is built
+around its web interface. The price: no web interface, no graphs, no intrusion detection. A
+company would need those, from a firewall product or from additional tools.
+([ADR-0006](docs/adr/0006-router-vm-with-debian-and-nftables.md))
+
+**Secrets: SOPS with age, not Ansible Vault or a secrets server.** Ansible and OpenTofu both need
+secrets, and Ansible Vault is made for Ansible only. A server such as HashiCorp Vault would have
+to run before the lab it helps to build. With SOPS, a diff shows which value changed, and every
+device has its own key. The price: no log of who read a secret, and an extra script for
+Kolla-Ansible. ([ADR-0004](docs/adr/0004-secrets-management-with-sops-and-age.md))
+
+**OpenStack: Kolla-Ansible on Debian 13, not on Ubuntu 24.04.** Image and baseline role for
+Debian were already in use, so there is one distribution to maintain instead of two. The price
+showed in the reboot test: Kolla-Ansible writes kernel settings to a file that Debian 13 no
+longer reads at boot, so the APIs were gone. The fix is in the code. Ubuntu might be the easier
+choice today; a switch can wait until the lab is further along.
+([ADR-0007](docs/adr/0007-openstack-release-and-guest-system.md))
+
+## Limits
+
+- **One host, one router.** If either fails, the lab is down. There is no high availability.
+- **No backups and no monitoring yet.** Both are planned, see the [roadmap](docs/roadmap.md).
+- **Little memory.** The OpenStack VM has 16 GB, enough for a few small instances.
+- **Instances stay off after a reboot** of the OpenStack VM until they are started again.
+- **Ready-made container images.** Kolla publishes them for testing; a production environment
+  would build its own.
 
 ## Repository layout
 
@@ -80,7 +148,7 @@ VM module are described in [`tofu/README.md`](tofu/README.md). The first VM is t
 the [network plan](docs/network.md) and the [`router` role](ansible/README.md#router). Every VM
 then gets the [`base` role](ansible/README.md#all-vms).
 
-OpenStack is work in progress, see [`openstack/README.md`](openstack/README.md).
+Finally, install OpenStack in its own VM, see [`openstack/README.md`](openstack/README.md).
 
 ## How this was built
 

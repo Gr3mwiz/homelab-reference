@@ -79,7 +79,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] Guest OS and Kolla-Ansible release: [ADR-0007](adr/0007-openstack-release-and-guest-system.md)
 - [x] All-in-one VM via OpenTofu (host CPU type, two NICs)
 - [x] Kolla-Ansible: `globals.yml.example` public, real values and passwords private, see [`openstack/README.md`](../openstack/README.md)
-- [ ] Deployment and smoke test (image, network, instance, floating IP)
+- [x] Deployment, smoke test (image, network, instance, floating IP) and reboot test
 
 ## Phase 6 – Workloads on OpenStack · `v0.7.0`
 - [ ] OpenTofu `openstack` provider: project, networks, security groups, instances
