@@ -4,3 +4,6 @@
 # (eth0). This card keeps the name the system gives it, which depends on its
 # position in the VM: ens18 is the first card, ens19 the second.
 openstack_host_provider_interface: ens19
+
+# Address of the VM in the lab network. OpenTofu writes it to the inventory.
+openstack_host_address: "{{ ansible_host }}"

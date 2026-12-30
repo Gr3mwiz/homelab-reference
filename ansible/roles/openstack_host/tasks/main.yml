@@ -5,3 +5,7 @@
 - name: Configure the card for the provider network
   ansible.builtin.import_tasks: network.yml
   tags: network
+
+- name: Configure the name of the VM
+  ansible.builtin.import_tasks: hosts.yml
+  tags: hosts

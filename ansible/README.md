@@ -325,6 +325,7 @@ The `openstack_host` role is the last part of `site.yml` and runs on the VMs in 
 | Tag | What it does |
 |---|---|
 | `network` | switch on the card for the provider network, without an address |
+| `hosts` | make the name of the VM stand for its lab address, also after a reboot |
 
 ```sh
 uv run --project public ansible-playbook public/ansible/playbooks/site.yml --limit os-aio01
@@ -335,7 +336,9 @@ an address. Proxmox VE leaves such a card out of the cloud-init data, so after t
 is off and keeps its system name, `ens19`, instead of `eth1`. The role stops if the card in
 `openstack_host_provider_interface` has an address, because then it is the wrong one.
 
-Status: tested in an Ubuntu 24.04 container, with a Linux bridge in place of Open vSwitch.
+**Name of the VM.** RabbitMQ does not start if the name of the VM stands for `127.0.1.1`. Cloud-init
+writes exactly that to `/etc/hosts` at every boot, because Proxmox VE asks for it. The role changes
+the template cloud-init uses.
 
 ## Notifications
 
