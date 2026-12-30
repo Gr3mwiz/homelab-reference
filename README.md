@@ -15,11 +15,12 @@ explainable.
 
 ## Status
 
-OpenStack runs in a single VM, installed by Kolla-Ansible. A first instance was reachable through
-a floating IP and had internet access, but could not reach the lab or the network of the Proxmox
-VE host. After a reboot of the VM, all services come back without manual steps. Next up:
-Phase 6 – workloads on OpenStack, as code. See the [roadmap](docs/roadmap.md) for the phases, and
-the [milestones](https://github.com/Gr3mwiz/homelab-reference/milestones) for open work.
+Phase 5 (OpenStack) is complete and released as `v0.6.0`: OpenStack runs in a single VM,
+installed by Kolla-Ansible. A first instance was reachable through a floating IP and had internet
+access, but could not reach the lab or the network of the Proxmox VE host. After a reboot of the
+VM, all services come back without manual steps. Next up: Phase 6 – workloads on OpenStack, as
+code. See the [roadmap](docs/roadmap.md) for the phases, and the
+[milestones](https://github.com/Gr3mwiz/homelab-reference/milestones) for open work.
 
 ## Architecture
 
