@@ -85,7 +85,8 @@ choice today; a switch can wait until the lab is further along.
 ## Limits
 
 - **One host, one router.** If either fails, the lab is down. There is no high availability.
-- **No backups and no monitoring yet.** Both are planned, see the [roadmap](docs/roadmap.md).
+- **Backups by hand, no monitoring yet.** A restore of the OpenStack VM has been tested, see the
+  [runbook](docs/runbooks/backup-and-restore.md). Scheduled backups and monitoring are planned.
 - **Little memory.** The OpenStack VM has 16 GB, enough for a few small instances.
 - **Instances stay off after a reboot** of the OpenStack VM until they are started again.
 - **Ready-made container images.** Kolla publishes them for testing; a production environment
