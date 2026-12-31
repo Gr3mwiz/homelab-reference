@@ -88,7 +88,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] Ansible configuration of instances: in the inventory automatically, same `base` role as the VMs
 - [~] Monitoring (Prometheus, Grafana, Node Exporter)
   - [x] Prometheus in its own VM, Node Exporter on the lab VMs; [ADR-0009](adr/0009-monitoring-in-its-own-vm.md)
-  - [ ] Instances in OpenStack
+  - [x] Instances in OpenStack
   - [ ] Grafana with dashboards as code
 - [ ] Optional: k3s
 

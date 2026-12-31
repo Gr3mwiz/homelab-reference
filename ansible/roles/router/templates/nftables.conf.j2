@@ -70,6 +70,10 @@ table inet router {
 
         # Order matters: private networks first, then the rest of the world.
         # "reject" tells the VM at once, "drop" would let it wait.
+{% if router_provider_network and router_metrics_clients %}
+        # The only way from the lab to the instances: their metrics.
+        iifname $lab oifname $provider ip saddr { {{ router_metrics_clients | join(', ') }} } ip daddr $provider_network tcp dport 9100 accept
+{% endif %}
         iifname $lab ip daddr @blocked counter reject with icmpx admin-prohibited
         iifname $lab oifname $upstream ip saddr $lab_network accept
 {% if router_provider_network %}

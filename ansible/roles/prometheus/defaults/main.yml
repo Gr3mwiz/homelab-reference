@@ -1,7 +1,7 @@
 ---
-# VMs whose Node Exporter is queried: all of them, except the instances in
-# OpenStack, which the router does not let Prometheus reach yet.
-prometheus_node_targets: "{{ groups['vms'] | difference(groups['instances'] | default([])) }}"
+# VMs whose Node Exporter is queried: all of them, including the instances in
+# OpenStack.
+prometheus_node_targets: "{{ groups['vms'] }}"
 
 # Where Prometheus and its web interface listen. The interface has no login, so
 # it is only reachable from the VM itself, for example through an SSH tunnel.

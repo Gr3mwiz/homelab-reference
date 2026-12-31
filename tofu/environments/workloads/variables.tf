@@ -23,6 +23,17 @@ variable "ssh_networks" {
   }
 }
 
+variable "metrics_networks" {
+  description = "Networks that may read the metrics of the instances (port 9100): the address of the monitoring VM in the lab. Empty = nobody."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for network in var.metrics_networks : can(cidrhost(network, 0)) && network != "0.0.0.0/0"])
+    error_message = "Use networks with prefix length, e.g. <address>/32, and do not open the metrics to every address."
+  }
+}
+
 variable "ssh_public_keys" {
   description = "SSH public keys that may log in to the instances. Public keys only."
   type        = list(string)
