@@ -1,0 +1,108 @@
+# shellcheck shell=bash disable=SC2034,SC2154
+# Connection to the OpenStack APIs, shared by openstack-lab.sh and
+# tofu-openstack.sh. Not a script of its own: the other two load it with "source".
+#
+# Expects private_dir (root of the private repository) and openstack_dir (the
+# folder openstack/ of this one). After "open_connection" there are:
+#   $clouds_file  login data (clouds.yaml), in memory only
+#   $proxy_url    SOCKS proxy that leads to the OpenStack VM
+# Connection and login data are gone when the calling script ends.
+
+globals_file="$private_dir/openstack/globals.yml"
+passwords_file="$private_dir/secrets/kolla-passwords.sops.yaml"
+project_file="$private_dir/secrets/openstack-project.sops.yaml"
+vms_file="$private_dir/inventory/vms.json"
+
+run() {
+    uv run --frozen --quiet --project "$openstack_dir" "$@"
+}
+
+cleanup() {
+    if [[ -S "$ssh_socket" ]]; then
+        ssh -S "$ssh_socket" -O exit lab 2> /dev/null || true
+    fi
+    rm -rf "${work_dir:?}"
+}
+
+open_connection() {
+    local path connection port project_password=""
+
+    for path in "$globals_file" "$passwords_file" "$vms_file"; do
+        if [[ ! -e "$path" ]]; then
+            echo "Missing: $path" >&2
+            echo "Start this script from the root of the private repository, see openstack/README.md." >&2
+            exit 1
+        fi
+    done
+
+    # Only this user can read the files, and they exist in memory only.
+    umask 077
+    work_dir="$(mktemp -d "${XDG_RUNTIME_DIR:-/dev/shm}/openstack-lab.XXXXXX")"
+    ssh_socket="$work_dir/ssh"
+    clouds_file="$work_dir/clouds.yaml"
+    trap cleanup EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM HUP
+
+    # The project user exists only after the first "apply" of tofu/environments/openstack.
+    if [[ -e "$project_file" ]]; then
+        project_password="$(sops decrypt --extract '["TF_VAR_project_password"]' "$project_file")"
+    fi
+
+    # Passwords come through a pipe, so they never show up in the process list.
+    {
+        sops decrypt --extract '["keystone_admin_password"]' "$passwords_file"
+        printf '\n%s\n' "$project_password"
+    } | run python -c '
+import sys, yaml
+
+globals_file, clouds_file = sys.argv[1:]
+with open(globals_file) as file:
+    address = yaml.safe_load(file)["kolla_internal_vip_address"]
+passwords = sys.stdin.read().split()
+
+def cloud(user, project, password):
+    return {
+        "auth": {
+            "auth_url": f"http://{address}:5000",
+            "username": user,
+            "password": password,
+            "project_name": project,
+            "user_domain_name": "Default",
+            "project_domain_name": "Default",
+        },
+        "region_name": "RegionOne",
+    }
+
+clouds = {"lab": cloud("admin", "admin", passwords[0])}
+if len(passwords) > 1:
+    clouds["workloads"] = cloud("workloads", "workloads", passwords[1])
+with open(clouds_file, "w") as file:
+    yaml.safe_dump({"clouds": clouds}, file)
+' "$globals_file" "$clouds_file"
+
+    # One line each: a free local port, the options for ssh, the VM.
+    connection="$(run python -c '
+import json, shlex, socket, sys
+
+groups = json.load(open(sys.argv[1]))
+hosts = list(groups.get("openstack", {}).get("hosts", {}))
+if len(hosts) != 1:
+    sys.exit(f"Expected exactly one VM in the group openstack, found {len(hosts)}.")
+vm = groups["vms"]["hosts"][hosts[0]]
+with socket.socket() as free:
+    free.bind(("127.0.0.1", 0))
+    print(free.getsockname()[1])
+user, address = vm["ansible_user"], vm["ansible_host"]
+print(*shlex.split(vm.get("ansible_ssh_common_args", "")), f"{user}@{address}", sep="\n")
+' "$vms_file")"
+    mapfile -t connection <<< "$connection"
+    port="${connection[0]}"
+
+    # -f goes to the background, but only after login and port are ready.
+    ssh -f -N -M -S "$ssh_socket" -D "127.0.0.1:$port" \
+        -o ExitOnForwardFailure=yes "${connection[@]:1}"
+
+    # socks5h: the VM opens the connection.
+    proxy_url="socks5h://127.0.0.1:$port"
+}

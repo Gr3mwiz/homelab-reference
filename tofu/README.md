@@ -1,11 +1,13 @@
 # OpenTofu
 
 ```
-environments/lab/   the lab: provider configuration and everything that is created
-modules/vm/         one Linux VM from a cloud image, set up by cloud-init
+environments/lab/         VMs on the Proxmox VE host
+environments/openstack/   what the administrator of OpenStack sets up
+modules/vm/               one Linux VM from a cloud image, set up by cloud-init
 ```
 
-OpenTofu is started in an environment, never in a module. `lab` reads the version of
+OpenTofu is started in an environment, never in a module. Each environment has its own state
+and its own script. Everything up to [OpenStack](#openstack) is about `lab`. It reads the version of
 Proxmox VE as a connection check, downloads the cloud image and creates the VMs.
 
 ## What it needs
@@ -137,6 +139,62 @@ checksum of `debian-13-genericcloud-amd64-<build>.qcow2` from its `SHA512SUMS`, 
 both values together. OpenTofu then replaces the file; existing disks are copies and are not
 affected. Updates inside a running VM come from `apt`, not from a new image.
 
+## OpenStack
+
+`environments/openstack/` prepares the cloud for its workloads, logged in as administrator:
+
+| File | Creates |
+|---|---|
+| `project.tf` | project `workloads`, a user of the same name with the role `member`, limits for the project |
+| `network.tf` | provider network with the range for floating IPs |
+| `images.tf` | Debian 13 image |
+| `flavors.tf` | sizes an instance can have |
+
+The instances themselves will follow in an environment of their own, which only knows the user of the
+project. Reasons: [ADR-0008](../docs/adr/0008-separate-opentofu-environments-for-openstack.md).
+
+**What it needs** in the private repository, in addition to the files for
+[`openstack-lab.sh`](../openstack/README.md#command-line):
+
+| What | Where it comes from |
+|---|---|
+| Provider network | `tofu/openstack.tfvars`, see `environments/openstack/terraform.tfvars.example` |
+| Password of the project user | `secrets/openstack-project.sops.yaml`, see below |
+| Passphrase of the state | `secrets/tofu-state.sops.yaml`, the same as for `lab` |
+| State | `tofu/state/openstack.tfstate`, created by the first `apply`; allow it in `.gitignore` |
+
+Create the password once:
+
+```sh
+printf 'TF_VAR_project_password: "%s"\n' "$(openssl rand -hex 32)" |
+  sops encrypt --filename-override secrets/openstack-project.sops.yaml /dev/stdin > secrets/openstack-project.sops.yaml
+```
+
+**Usage** is the same as for `lab`, with another script:
+
+```sh
+public/scripts/tofu-openstack.sh init
+public/scripts/tofu-openstack.sh plan
+public/scripts/tofu-openstack.sh apply
+```
+
+The script reaches the APIs through an SSH connection to the OpenStack VM, like
+`openstack-lab.sh`. Commit and push the state after every `apply`.
+
+- **Password.** It is not in the state, not even encrypted (`password_wo`). OpenTofu therefore
+  cannot see that it changed: to replace it, write a new file as above and increase
+  `project_password_version` by one.
+- **Check the rights** of the project user: `public/scripts/openstack-lab.sh --os-cloud workloads network list`
+  works, `... --os-cloud workloads user list` must end with `403`.
+- **Do not press Ctrl+C during `apply`.** An object that is being created at that moment may
+  exist in OpenStack, but not in the state.
+
+**Image for the instances.** The control node downloads the image to `~/.terraform/image_cache`
+and uploads it. OpenTofu then compares the SHA-512 with the value in `images.tf` and stops if it is
+wrong. In that case, delete the file in the cache and run
+`apply -replace=openstack_images_image_v2.debian_13`. The image is the same build as for the VMs
+in `lab`; an update changes build and checksum in both `images.tf` files.
+
 ## Provider version
 
 `versions.tf` allows a range, `.terraform.lock.hcl` pins the exact version with its
@@ -144,13 +202,14 @@ checksums and is committed. `init` refuses a provider that does not match. To up
 the version in `versions.tf` if necessary, then record the checksums for Linux and macOS:
 
 ```sh
-cd tofu/environments/lab
+cd tofu/environments/lab   # or tofu/environments/openstack
 tofu init -upgrade -backend=false
 tofu providers lock -platform=linux_amd64 -platform=darwin_arm64
 ```
 
 Read the changelog of [`bpg/proxmox`](https://github.com/bpg/terraform-provider-proxmox/blob/main/CHANGELOG.md)
-first; before version 1.0, minor releases contain breaking changes.
+first; before version 1.0, minor releases contain breaking changes. For OpenStack, it is the one of
+[`openstack`](https://github.com/terraform-provider-openstack/terraform-provider-openstack/blob/main/CHANGELOG.md).
 
 ## If something goes wrong
 
@@ -163,3 +222,5 @@ first; before version 1.0, minor releases contain breaking changes.
 | `Backend initialization required` | run `init` first |
 | `decryption failed for all provided methods` | wrong passphrase, or the state was damaged |
 | `encountered unencrypted payload` | the state file is not encrypted; do not commit it |
+| `Resource postcondition failed` for the image | the downloaded image is damaged or not the expected one, see [OpenStack](#openstack) |
+| `409` or `Duplicate entry` | the object exists, but not in the state, for example after Ctrl+C. Delete it with `scripts/openstack-lab.sh` or add it with `import` |

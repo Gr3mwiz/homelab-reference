@@ -82,7 +82,9 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] Deployment, smoke test (image, network, instance, floating IP) and reboot test
 
 ## Phase 6 – Workloads on OpenStack · `v0.7.0`
-- [ ] OpenTofu `openstack` provider: project, networks, security groups, instances
+- [~] OpenTofu `openstack` provider: project, networks, security groups, instances
+  - [x] As administrator: project, user, limits, provider network, image, flavors; [ADR-0008](adr/0008-separate-opentofu-environments-for-openstack.md)
+  - [ ] As user of the project: network, router, security groups, instances
 - [ ] Ansible configuration of instances
 - [ ] Monitoring (Prometheus, Grafana, Node Exporter)
 - [ ] Optional: k3s
