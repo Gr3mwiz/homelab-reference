@@ -22,6 +22,10 @@ router_management_networks: []
 # of the upstream router.
 router_dns_servers: []
 
+# Addresses in the lab network that may read the metrics of the router (Node
+# Exporter, port 9100): the monitoring VM. Optional.
+router_metrics_clients: []
+
 # Further networks the lab and the provider network cannot reach: everything that is not the internet.
 router_blocked_networks:
   - 10.0.0.0/8 # private networks (RFC 1918) - real-data: allow

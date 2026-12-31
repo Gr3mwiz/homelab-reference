@@ -45,6 +45,9 @@ table inet router {
         iifname $lab ip saddr $lab_network udp dport 53 accept
         iifname $lab ip saddr $lab_network tcp dport 53 accept
         iifname $lab ip saddr $lab_network icmp type echo-request accept
+{% if router_metrics_clients %}
+        iifname $lab ip saddr { {{ router_metrics_clients | join(', ') }} } tcp dport 9100 accept
+{% endif %}
 {% if router_provider_network %}
 
         iifname $provider ip saddr $provider_network udp dport 53 accept

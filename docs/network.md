@@ -23,6 +23,7 @@ flowchart TB
     lab[["Lab network · vmbr1<br/>198.51.100.0/24"]]
     prov[["Provider network · vmbr2<br/>203.0.113.0/24"]]
     vms["Lab VMs"]
+    mon["mon01<br/>monitoring"]
     aio["os-aio01<br/>OpenStack"]
 
     internet --- gateway
@@ -33,6 +34,7 @@ flowchart TB
     rt -- "198.51.100.1" --- lab
     rt -- "203.0.113.1" --- prov
     lab --- vms
+    lab --- mon
     lab --- aio
     prov --- aio
 ```
@@ -78,7 +80,7 @@ Everything is denied unless a row allows it. Replies to allowed connections alwa
 |---|---|---|
 | Lab | Internet | Yes, with NAT behind the upstream address of `rt01` |
 | Lab | Upstream and all other private networks | **No** |
-| Lab | `rt01` | DNS and ping |
+| Lab | `rt01` | DNS and ping; metrics (port 9100) from the monitoring VM only |
 | Upstream | `rt01` | SSH and ping |
 | Upstream | Lab, provider | No direct access, see below |
 | Provider | Internet | Yes, with NAT behind the upstream address of `rt01` |

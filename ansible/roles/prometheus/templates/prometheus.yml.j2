@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+global:
+  scrape_interval: {{ prometheus_scrape_interval }}
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["{{ prometheus_listen_address }}"]
+        labels:
+          instance: {{ inventory_hostname }}
+
+  # The label "instance" is the name of the VM. By default it would be the address.
+  - job_name: node
+    static_configs:
+{% for host in prometheus_node_targets | sort %}
+      - targets: ["{{ hostvars[host].prometheus_target_address | default(hostvars[host].ansible_host) }}:9100"]
+        labels:
+          instance: {{ host }}
+{% endfor %}

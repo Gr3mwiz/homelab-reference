@@ -1,0 +1,15 @@
+---
+# VMs whose Node Exporter is queried: all of them, except the instances in
+# OpenStack, which the router does not let Prometheus reach yet.
+prometheus_node_targets: "{{ groups['vms'] | difference(groups['instances'] | default([])) }}"
+
+# Where Prometheus and its web interface listen. The interface has no login, so
+# it is only reachable from the VM itself, for example through an SSH tunnel.
+prometheus_listen_address: 127.0.0.1:9090
+
+# How often the VMs are queried.
+prometheus_scrape_interval: 30s
+
+# Old data is deleted as soon as one of the two limits is reached.
+prometheus_retention_time: 30d
+prometheus_retention_size: 10GB

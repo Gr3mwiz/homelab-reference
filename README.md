@@ -85,8 +85,10 @@ choice today; a switch can wait until the lab is further along.
 ## Limits
 
 - **One host, one router.** If either fails, the lab is down. There is no high availability.
-- **Backups by hand, no monitoring yet.** A restore of the OpenStack VM has been tested, see the
-  [runbook](docs/runbooks/backup-and-restore.md). Scheduled backups and monitoring are planned.
+- **Backups by hand.** A restore of the OpenStack VM has been tested, see the
+  [runbook](docs/runbooks/backup-and-restore.md). A schedule is planned.
+- **Monitoring without dashboards or alerts.** Prometheus collects the values of the lab VMs, but
+  nobody is notified yet.
 - **Little memory.** The OpenStack VM has 16 GB, enough for a few small instances.
 - **Instances stay off after a reboot** of the OpenStack VM until OpenTofu starts them again.
 - **Ready-made container images.** Kolla publishes them for testing; a production environment

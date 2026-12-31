@@ -1,0 +1,63 @@
+---
+# Entry point of the prometheus role: queries the Node Exporter of every VM
+# regularly and stores the values.
+
+# policy_rc_d 101 = do not start the service yet. With its default settings it
+# would listen on all networks.
+- name: Install Prometheus
+  ansible.builtin.apt:
+    name: prometheus
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+    policy_rc_d: 101
+  register: _prometheus_package
+  tags: prometheus
+
+# In check mode on a new VM, the program that validates the file is missing.
+- name: Configure which VMs are queried
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: /etc/prometheus/prometheus.yml
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/bin/promtool check config %s
+  when: not (ansible_check_mode and _prometheus_package is changed)
+  notify: Reload Prometheus
+  tags: prometheus
+
+- name: Configure address and storage
+  ansible.builtin.template:
+    src: default.j2
+    dest: /etc/default/prometheus
+    owner: root
+    group: root
+    mode: "0644"
+  when: not (ansible_check_mode and _prometheus_package is changed)
+  notify: Restart Prometheus
+  tags: prometheus
+
+- name: Start Prometheus now and at boot
+  ansible.builtin.systemd_service:
+    name: prometheus
+    enabled: true
+    state: started
+  when: not (ansible_check_mode and _prometheus_package is changed)
+  tags: prometheus
+
+- name: Apply the settings now
+  ansible.builtin.meta: flush_handlers
+  tags: prometheus
+
+# The service counts as started before Prometheus has read its data.
+- name: Wait until Prometheus answers
+  ansible.builtin.uri:
+    url: "http://{{ prometheus_listen_address }}/-/ready"
+  register: _prometheus_ready
+  until: _prometheus_ready is succeeded
+  retries: 30
+  delay: 2
+  when: not ansible_check_mode
+  tags: prometheus

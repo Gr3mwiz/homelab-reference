@@ -1,0 +1,27 @@
+---
+# Entry point of the node_exporter role: makes CPU, memory, disks and network of
+# a VM readable for Prometheus, on port 9100.
+#
+# The service has no login. Who may read it is decided by the firewall alone:
+# base_firewall_rules, and router_metrics_clients on the router.
+
+# Without the recommended package, which adds scripts for hardware that a VM does
+# not have.
+- name: Install the Node Exporter
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+  register: _node_exporter_package
+  tags: node_exporter
+
+# In check mode on a new VM, the service does not exist yet.
+- name: Start the Node Exporter now and at boot
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter
+    enabled: true
+    state: started
+  when: not (ansible_check_mode and _node_exporter_package is changed)
+  tags: node_exporter
