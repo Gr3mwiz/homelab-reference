@@ -3,7 +3,9 @@
 # tofu-openstack.sh. Not a script of its own: the other two load it with "source".
 #
 # Expects private_dir (root of the private repository) and openstack_dir (the
-# folder openstack/ of this one). After "open_connection" there are:
+# folder openstack/ of this one). "open_connection <login>..." takes the logins
+# that are needed: "admin", "workloads" (user of that project) or both. Only their
+# passwords are decrypted. Afterwards there are:
 #   $clouds_file  login data (clouds.yaml), in memory only
 #   $proxy_url    SOCKS proxy that leads to the OpenStack VM
 # Connection and login data are gone when the calling script ends.
@@ -25,9 +27,21 @@ cleanup() {
 }
 
 open_connection() {
-    local path connection port project_password=""
+    local login path connection port
+    local -A secret=(
+        [admin]="$passwords_file"
+        [workloads]="$project_file"
+    )
+    local -A key=(
+        [admin]=keystone_admin_password
+        [workloads]=TF_VAR_project_password
+    )
+    local -a needed=("$globals_file" "$vms_file")
 
-    for path in "$globals_file" "$passwords_file" "$vms_file"; do
+    for login in "$@"; do
+        needed+=("${secret[$login]}")
+    done
+    for path in "${needed[@]}"; do
         if [[ ! -e "$path" ]]; then
             echo "Missing: $path" >&2
             echo "Start this script from the root of the private repository, see openstack/README.md." >&2
@@ -44,42 +58,36 @@ open_connection() {
     trap 'exit 130' INT
     trap 'exit 143' TERM HUP
 
-    # The project user exists only after the first "apply" of tofu/environments/openstack.
-    if [[ -e "$project_file" ]]; then
-        project_password="$(sops decrypt --extract '["TF_VAR_project_password"]' "$project_file")"
-    fi
-
     # Passwords come through a pipe, so they never show up in the process list.
-    {
-        sops decrypt --extract '["keystone_admin_password"]' "$passwords_file"
-        printf '\n%s\n' "$project_password"
-    } | run python -c '
+    for login in "$@"; do
+        sops decrypt --extract "[\"${key[$login]}\"]" "${secret[$login]}"
+        echo
+    done | run python -c '
 import sys, yaml
 
-globals_file, clouds_file = sys.argv[1:]
+globals_file, clouds_file, *logins = sys.argv[1:]
 with open(globals_file) as file:
     address = yaml.safe_load(file)["kolla_internal_vip_address"]
 passwords = sys.stdin.read().split()
 
-def cloud(user, project, password):
+# In both cases, user and project have the same name.
+def cloud(login, password):
     return {
         "auth": {
             "auth_url": f"http://{address}:5000",
-            "username": user,
+            "username": login,
             "password": password,
-            "project_name": project,
+            "project_name": login,
             "user_domain_name": "Default",
             "project_domain_name": "Default",
         },
         "region_name": "RegionOne",
     }
 
-clouds = {"lab": cloud("admin", "admin", passwords[0])}
-if len(passwords) > 1:
-    clouds["workloads"] = cloud("workloads", "workloads", passwords[1])
+clouds = {login: cloud(login, password) for login, password in zip(logins, passwords, strict=True)}
 with open(clouds_file, "w") as file:
     yaml.safe_dump({"clouds": clouds}, file)
-' "$globals_file" "$clouds_file"
+' "$globals_file" "$clouds_file" "$@"
 
     # One line each: a free local port, the options for ssh, the VM.
     connection="$(run python -c '

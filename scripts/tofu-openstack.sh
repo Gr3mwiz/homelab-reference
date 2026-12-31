@@ -2,27 +2,43 @@
 # Run OpenTofu for what is inside OpenStack, with the real values of the private
 # repository. Start it from the root of that repository:
 #
-#   public/scripts/tofu-openstack.sh plan
+#   public/scripts/tofu-openstack.sh openstack plan
+#   public/scripts/tofu-openstack.sh workloads plan
+#
+# The first word is the environment, a folder in tofu/environments:
+#   openstack  what the administrator provides, login as "admin"
+#   workloads  networks and instances, login as the user of the project
 #
 # The counterpart for the VMs of the Proxmox VE host is tofu-lab.sh. Secrets
 # exist in memory only and are gone when the script ends. Everything after the
-# script name is passed on to tofu.
+# environment is passed on to tofu.
 set -euo pipefail
 
 private_dir="$PWD"
 scripts_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 openstack_dir="$(cd "$scripts_dir/../openstack" && pwd)"
-environment_dir="$(cd "$scripts_dir/../tofu/environments/openstack" && pwd)"
 
+usage() {
+    echo "Usage: $0 openstack|workloads <tofu command> [options], e.g. $0 workloads plan" >&2
+    exit 2
+}
+
+[[ $# -ge 2 ]] || usage
+environment="$1"
+command="$2"
+shift 2
+
+case "$environment" in
+    openstack) user="admin" ;;
+    workloads) user="workloads" ;;
+    *) usage ;;
+esac
+
+environment_dir="$(cd "$scripts_dir/../tofu/environments/$environment" && pwd)"
 state_secret_file="$private_dir/secrets/tofu-state.sops.yaml"
 project_secret_file="$private_dir/secrets/openstack-project.sops.yaml"
-var_file="$private_dir/tofu/openstack.tfvars"
+var_file="$private_dir/tofu/$environment.tfvars"
 state_dir="$private_dir/tofu/state"
-
-if [[ $# -eq 0 ]]; then
-    echo "Usage: $0 <tofu command> [options], e.g. $0 plan" >&2
-    exit 2
-fi
 
 for path in "$state_secret_file" "$project_secret_file" "$var_file" "$state_dir"; do
     if [[ ! -e "$path" ]]; then
@@ -34,13 +50,14 @@ done
 
 # Assignment and export are separate, because "export x=$(...)" hides a failure.
 TF_VAR_state_passphrase="$(sops decrypt --extract '["TF_VAR_state_passphrase"]' "$state_secret_file")"
-TF_VAR_project_password="$(sops decrypt --extract '["TF_VAR_project_password"]' "$project_secret_file")"
-export TF_VAR_state_passphrase TF_VAR_project_password
+export TF_VAR_state_passphrase
+export TF_VAR_state_path="$state_dir/$environment.tfstate"
 
-export TF_VAR_state_path="$state_dir/openstack.tfstate"
-
-command="$1"
-shift
+# Only the administrator sets this password, see project.tf.
+if [[ "$environment" == openstack ]]; then
+    TF_VAR_project_password="$(sops decrypt --extract '["TF_VAR_project_password"]' "$project_secret_file")"
+    export TF_VAR_project_password
+fi
 
 # Only these commands talk to OpenStack, and only they accept a variable file.
 case "$command" in
@@ -53,10 +70,10 @@ esac
 
 # shellcheck source=scripts/lib/openstack-connection.sh
 source "$scripts_dir/lib/openstack-connection.sh"
-open_connection
+open_connection "$user"
 
 # HTTP_PROXY only: the APIs use http and go through the VM, while the image comes
 # from the internet over https and does not need the detour.
 env -u http_proxy -u no_proxy -u NO_PROXY HTTP_PROXY="$proxy_url" \
-    OS_CLIENT_CONFIG_FILE="$clouds_file" OS_CLOUD=lab \
+    OS_CLIENT_CONFIG_FILE="$clouds_file" OS_CLOUD="$user" \
     tofu -chdir="$environment_dir" "$command" "-var-file=$var_file" "$@"

@@ -3,11 +3,12 @@
 ```
 environments/lab/         VMs on the Proxmox VE host
 environments/openstack/   what the administrator of OpenStack sets up
+environments/workloads/   networks and instances inside OpenStack
 modules/vm/               one Linux VM from a cloud image, set up by cloud-init
 ```
 
-OpenTofu is started in an environment, never in a module. Each environment has its own state
-and its own script. Everything up to [OpenStack](#openstack) is about `lab`. It reads the version of
+OpenTofu is started in an environment, never in a module. Each environment has its own state.
+`scripts/tofu-lab.sh` is for `lab`, `scripts/tofu-openstack.sh` for the other two. Everything up to [OpenStack](#openstack) is about `lab`. It reads the version of
 Proxmox VE as a connection check, downloads the cloud image and creates the VMs.
 
 ## What it needs
@@ -150,7 +151,7 @@ affected. Updates inside a running VM come from `apt`, not from a new image.
 | `images.tf` | Debian 13 image |
 | `flavors.tf` | sizes an instance can have |
 
-The instances themselves will follow in an environment of their own, which only knows the user of the
+The instances are in [an environment of their own](#instances), which only knows the user of the
 project. Reasons: [ADR-0008](../docs/adr/0008-separate-opentofu-environments-for-openstack.md).
 
 **What it needs** in the private repository, in addition to the files for
@@ -170,12 +171,12 @@ printf 'TF_VAR_project_password: "%s"\n' "$(openssl rand -hex 32)" |
   sops encrypt --filename-override secrets/openstack-project.sops.yaml /dev/stdin > secrets/openstack-project.sops.yaml
 ```
 
-**Usage** is the same as for `lab`, with another script:
+**Usage** is the same as for `lab`, with another script. Its first word is the environment:
 
 ```sh
-public/scripts/tofu-openstack.sh init
-public/scripts/tofu-openstack.sh plan
-public/scripts/tofu-openstack.sh apply
+public/scripts/tofu-openstack.sh openstack init
+public/scripts/tofu-openstack.sh openstack plan
+public/scripts/tofu-openstack.sh openstack apply
 ```
 
 The script reaches the APIs through an SSH connection to the OpenStack VM, like
@@ -194,6 +195,40 @@ and uploads it. OpenTofu then compares the SHA-512 with the value in `images.tf`
 wrong. In that case, delete the file in the cache and run
 `apply -replace=openstack_images_image_v2.debian_13`. The image is the same build as for the VMs
 in `lab`; an update changes build and checksum in both `images.tf` files.
+
+## Instances
+
+`environments/workloads/` works as the user of the project, without the password of the
+administrator:
+
+| File | Content |
+|---|---|
+| `data.tf` | looks up provider network, image and flavors by name, creates nothing |
+| `network.tf` | network of the project, router to the provider network |
+| `security.tf` | security group: SSH and ping from the jump host only |
+| `instances.tf` | for each entry in `instances`: network card, instance, floating IP |
+
+It needs `tofu/workloads.tfvars` in the private repository, see
+`environments/workloads/terraform.tfvars.example`. Its state is `tofu/state/workloads.tfstate`;
+allow it in `.gitignore`.
+
+```sh
+public/scripts/tofu-openstack.sh workloads init
+public/scripts/tofu-openstack.sh workloads plan
+public/scripts/tofu-openstack.sh workloads apply
+```
+
+`apply` ends with the floating IP of each instance. Log in through the router VM:
+`ssh -J ansible@<router> ansible@<floating IP>`.
+
+- **First boot** goes on for a while after `apply`: OpenStack reports an instance as active as soon
+  as it is switched on. `openstack-lab.sh --os-cloud workloads console log show <name>` shows how
+  far it is, and the fingerprints of its SSH host keys to compare at the first login.
+- **User, SSH keys and image** only matter on first boot. Later changes in the code have no effect on
+  existing instances.
+- **Deleting:** remove the entry and run `apply`. The disk is deleted too. A new instance usually
+  gets another floating IP.
+- **After a reboot of the OpenStack VM** the instances are off. `apply` starts them again.
 
 ## Provider version
 
