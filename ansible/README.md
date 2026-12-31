@@ -387,7 +387,8 @@ ssh -N -L 3000:localhost:3000 -L 9090:localhost:9090 -J ansible@192.0.2.2 ansibl
 ```
 
 **Dashboard.** `roles/grafana/files/vms.json` is the only copy, so changes cannot be saved in the web
-interface. To change it, edit a copy there, export it as JSON and replace the file.
+interface. To change it, edit a copy there, export it as JSON and replace the file. The colors of the VMs
+are fixed in it by name. A VM that is not listed gets a color from Grafana, which may repeat one.
 
 **Package source.** Debian has no Grafana package. It comes from the repository of the manufacturer,
 with three limits: the role checks the fingerprint of the signing key, `apt` takes nothing but
