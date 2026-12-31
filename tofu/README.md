@@ -205,7 +205,7 @@ administrator:
 |---|---|
 | `data.tf` | looks up provider network, image and flavors by name, creates nothing |
 | `network.tf` | network of the project, router to the provider network |
-| `security.tf` | security group: SSH and ping from the jump host only |
+| `security.tf` | security group: SSH and ping from the jump host only, metrics for the monitoring VM only |
 | `instances.tf` | for each entry in `instances`: network card, instance, floating IP |
 
 It needs `tofu/workloads.tfvars` in the private repository, see

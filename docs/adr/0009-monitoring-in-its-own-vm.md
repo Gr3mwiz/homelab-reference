@@ -34,4 +34,4 @@ A VM in the lab network, `mon01`, runs Prometheus. OpenTofu creates it, Ansible 
 - When OpenStack fails, the values up to that moment are still there.
 - When the host or `mon01` fails, nobody notices. That needs a check from outside the lab.
 - Instances need an additional rule on the router, because the lab cannot reach the provider
-  network either.
+  network otherwise: one source, one port.

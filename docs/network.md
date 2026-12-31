@@ -86,7 +86,7 @@ Everything is denied unless a row allows it. Replies to allowed connections alwa
 | Provider | Internet | Yes, with NAT behind the upstream address of `rt01` |
 | Provider | Lab, upstream and all other private networks | **No** |
 | Provider | `rt01` | DNS and ping |
-| Lab | Provider | **No** |
+| Lab | Provider | Metrics (port 9100) from the monitoring VM only |
 | Lab VM | Another lab VM | Only ping and the ports opened for it, enforced by the VM itself |
 | `rt01` | Lab, provider, upstream, internet | Yes: jump host, DNS forwarding, updates |
 

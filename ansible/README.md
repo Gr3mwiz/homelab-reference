@@ -340,12 +340,15 @@ a VM of its own are in [ADR-0009](../docs/adr/0009-monitoring-in-its-own-vm.md).
 Each role has one tag, its name. Three settings belong together:
 
 - `groups = ["monitoring"]` for the VM in `tofu/lab.tfvars`
-- `base_firewall_rules` in `group_vars/vms.yml`: opens port 9100 for `mon01`
+- `base_firewall_rules` in `group_vars/vms.yml`: opens port 9100 of every VM for `mon01`
 - `router_metrics_clients` and `prometheus_target_address` in `group_vars/router.yml`: the same for
   the router, which has its own firewall and is reached at its lab address
 
-A new VM is monitored after the next run for the VM itself and for `mon01`. The instances in
-OpenStack are left out for now, because the router does not let `mon01` reach them.
+A new VM is monitored after the next run for the VM itself and for `mon01`.
+
+**Instances in OpenStack** are queried at their floating IP. Three firewalls are on the way, and each
+one allows port 9100 for `mon01` only: the router (`router_metrics_clients`), the security group
+(`metrics_networks` in `tofu/workloads.tfvars`) and the instance itself (`base_firewall_rules`).
 
 ```sh
 uv run --project public ansible-playbook public/ansible/playbooks/site.yml --limit mon01

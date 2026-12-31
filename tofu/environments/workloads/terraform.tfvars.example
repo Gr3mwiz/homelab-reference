@@ -8,6 +8,9 @@ network_cidr = "10.0.0.0/24" # real-data: allow
 dns_servers  = ["203.0.113.1"]
 ssh_networks = ["203.0.113.1/32"]
 
+# Address of mon01 in the lab network.
+metrics_networks = ["198.51.100.30/32"]
+
 ssh_public_keys = [
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExamp admin@lab.example",
 ]
