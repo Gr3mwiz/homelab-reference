@@ -5,9 +5,13 @@ locals {
 
   # Read by cloud-init on first boot. The user is the same as on the other VMs,
   # so the Ansible roles fit without changes.
+  #
+  # The image contains no package lists. "ansible-playbook --check" does not
+  # download any, so without package_update it would fail on a new instance.
   user_data = <<-EOT
     #cloud-config
     ${yamlencode({
+  package_update = true
   users = [{
     name                = local.username
     shell               = "/bin/bash"
