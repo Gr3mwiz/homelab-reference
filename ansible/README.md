@@ -73,10 +73,11 @@ and merges them:
 |---|---|---|
 | `hosts.yml` | the Proxmox VE hosts | hand |
 | `vms.json` | the VMs, with address, user, groups and jump host | `scripts/tofu-lab.sh`, after every `apply` and `destroy` |
+| `instances.json` | the instances in OpenStack, in the same form | `scripts/tofu-openstack.sh`, after every `apply` and `destroy` of `workloads` |
 | `group_vars/` | variables per group | hand |
 
-Never edit `vms.json`: the next `apply` overwrites it. Change the VM in `tofu/lab.tfvars`
-instead. The file is committed together with the state. Ansible could also ask OpenTofu on every
+Never edit the two JSON files: the next `apply` overwrites them. Change the VM in `tofu/lab.tfvars`
+or the instance in `tofu/workloads.tfvars` instead. They are committed together with the state. Ansible could also ask OpenTofu on every
 run, but then each playbook would have to decrypt the state first. To see the result:
 
 ```sh
@@ -84,7 +85,8 @@ uv run --project public ansible-inventory --graph
 ```
 
 **A playbook reaches everything it names.** `site.yml` configures the Proxmox VE hosts, the
-router and all VMs. Use `--limit proxmox_hosts`, `--limit vms` or the name of a VM for a part.
+router and all VMs, including the instances in OpenStack. Use `--limit proxmox_hosts`,
+`--limit vms`, `--limit instances` or the name of a VM for a part.
 Some tags exist in several roles, so `--tags updates` without `--limit` also updates the host.
 
 ## First connection
@@ -298,6 +300,12 @@ If a VM is in several groups that set this list, only one of them counts, becaus
 not merge lists. The role only manages its own table, so rules of other software such as Docker
 stay as they are. A container port published by Docker does not pass through these rules.
 Protection against locking yourself out works as on the [router](#router).
+
+**Instances in OpenStack** are the group `instances` inside the group `vms`, so this role applies to
+them without changes. Only `base_ssh_networks` differs, because they see the router with its address
+in the provider network. It comes from `ssh_networks` in `tofu/workloads.tfvars`, which also feeds
+the security group. Both firewalls therefore allow SSH from the same place. A port for a service
+has to be opened in both.
 
 **Daily updates.** `unattended-upgrades` installs security updates and the updates of Debian
 point releases every day, so a VM is not left behind when no playbook runs for weeks. It never

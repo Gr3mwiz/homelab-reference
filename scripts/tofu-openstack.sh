@@ -12,6 +12,9 @@
 # The counterpart for the VMs of the Proxmox VE host is tofu-lab.sh. Secrets
 # exist in memory only and are gone when the script ends. Everything after the
 # environment is passed on to tofu.
+#
+# After "apply" and "destroy" of the workloads, the script also writes
+# inventory/instances.json, the list of instances for Ansible.
 set -euo pipefail
 
 private_dir="$PWD"
@@ -39,8 +42,9 @@ state_secret_file="$private_dir/secrets/tofu-state.sops.yaml"
 project_secret_file="$private_dir/secrets/openstack-project.sops.yaml"
 var_file="$private_dir/tofu/$environment.tfvars"
 state_dir="$private_dir/tofu/state"
+inventory_dir="$private_dir/inventory"
 
-for path in "$state_secret_file" "$project_secret_file" "$var_file" "$state_dir"; do
+for path in "$state_secret_file" "$project_secret_file" "$var_file" "$state_dir" "$inventory_dir"; do
     if [[ ! -e "$path" ]]; then
         echo "Missing: $path" >&2
         echo "Start this script from the root of the private repository, see tofu/README.md." >&2
@@ -77,3 +81,23 @@ open_connection "$user"
 env -u http_proxy -u no_proxy -u NO_PROXY HTTP_PROXY="$proxy_url" \
     OS_CLIENT_CONFIG_FILE="$clouds_file" OS_CLOUD="$user" \
     tofu -chdir="$environment_dir" "$command" "-var-file=$var_file" "$@"
+
+# Only these commands change the instances, so only they renew the inventory.
+case "$environment $command" in
+    "workloads apply" | "workloads destroy") ;;
+    *) exit 0 ;;
+esac
+
+inventory_file="$inventory_dir/instances.json"
+outputs="$(tofu -chdir="$environment_dir" output -json)"
+
+if [[ "$outputs" == "{}" ]]; then
+    # Nothing is left after a complete "destroy", not even the outputs.
+    rm -f "$inventory_file"
+    echo "Removed inventory/instances.json: there are no instances."
+else
+    # First into a variable: if this fails, the old file stays as it is.
+    inventory="$(tofu -chdir="$environment_dir" output -json ansible_inventory)"
+    printf '%s\n' "$inventory" > "$inventory_file"
+    echo "Updated inventory/instances.json. Commit it together with the state."
+fi

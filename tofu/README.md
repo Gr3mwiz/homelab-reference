@@ -228,7 +228,13 @@ public/scripts/tofu-openstack.sh workloads apply
   existing instances.
 - **Deleting:** remove the entry and run `apply`. The disk is deleted too. A new instance usually
   gets another floating IP.
-- **After a reboot of the OpenStack VM** the instances are off. `apply` starts them again.
+- **Handover to Ansible:** after every successful `apply` or `destroy`, the script writes
+  `inventory/instances.json`. Commit it together with the state. The [`base`
+  role](../ansible/README.md#all-vms) then sets up the instance.
+- **After a reboot of the OpenStack VM** the instances are off. `apply` starts them again. Run `plan`
+  first: it must only show `power_state` changes. In a test, Neutron answered its first requests
+  after a start with empty lists, and OpenTofu wanted to create existing networks again. In that
+  case, do not apply, and repeat `plan`.
 
 ## Provider version
 

@@ -85,7 +85,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] OpenTofu `openstack` provider: project, networks, security groups, instances
   - [x] As administrator: project, user, limits, provider network, image, flavors; [ADR-0008](adr/0008-separate-opentofu-environments-for-openstack.md)
   - [x] As user of the project: network, router, security group, instances; see [`tofu/README.md`](../tofu/README.md#instances)
-- [ ] Ansible configuration of instances
+- [x] Ansible configuration of instances: in the inventory automatically, same `base` role as the VMs
 - [ ] Monitoring (Prometheus, Grafana, Node Exporter)
 - [ ] Optional: k3s
 
