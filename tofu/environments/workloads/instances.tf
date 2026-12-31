@@ -1,13 +1,15 @@
 # All instances, one per entry in var.instances. Removing an entry deletes the
 # instance together with its disk.
 locals {
+  username = "ansible"
+
   # Read by cloud-init on first boot. The user is the same as on the other VMs,
   # so the Ansible roles fit without changes.
   user_data = <<-EOT
     #cloud-config
     ${yamlencode({
   users = [{
-    name                = "ansible"
+    name                = local.username
     shell               = "/bin/bash"
     sudo                = "ALL=(ALL) NOPASSWD:ALL"
     lock_passwd         = true
