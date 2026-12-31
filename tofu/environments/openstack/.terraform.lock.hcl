@@ -20,6 +20,7 @@ provider "registry.opentofu.org/terraform-provider-openstack/openstack" {
     "h1:g1w8okTWW0868xPZ7GDVDJEjAMYDirsHrFi1RhZBoi4=",
     "h1:pmUyQxawwPDXrxUcjHmXnSc8y/6UgC2ar1iUhH3GHUM=",
     "zh:180e197d4109e6a30a958b384f622d726121dd22605500f21056b3a1001c41ae",
+    "zh:1c3e89cf19118fc07d7b04257251fc9897e722c16e0a0df7b07fcd261f8c12e7",
     "zh:2ed747f7970177df40519fc5fdcac0ef4c78835ee5c4e9366ca6270f7786de7f",
     "zh:31eb3dbacc001274d6e83bb4a28759cee0ff44391b804a3b0b994e8856eff32d",
     "zh:3dac03edaaa6a6ad3a14cd22886be8e50239f09150e8c75a3a0d79116579a725",
