@@ -1,0 +1,12 @@
+---
+# Managed by Ansible (role grafana). Changes to a dashboard belong in the
+# repository, so they cannot be saved in the web interface.
+apiVersion: 1
+
+providers:
+  - name: lab
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

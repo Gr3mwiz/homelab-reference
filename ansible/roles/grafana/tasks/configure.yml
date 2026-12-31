@@ -1,0 +1,135 @@
+---
+# Settings, data source, dashboard and password.
+
+- name: Create the directories for our own files
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ item.group }}"
+    mode: "0755"
+  loop:
+    - { path: /etc/systemd/system/grafana-server.service.d, group: root }
+    - { path: /etc/grafana/dashboards, group: grafana }
+
+# As environment variables, which take precedence over grafana.ini. That file
+# stays as the package delivers it, so updates never ask what to do with it.
+- name: Write the settings
+  ansible.builtin.template:
+    src: settings.conf.j2
+    dest: /etc/systemd/system/grafana-server.service.d/lab.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Grafana
+
+- name: Add Prometheus as data source
+  ansible.builtin.template:
+    src: datasource.yaml.j2
+    dest: /etc/grafana/provisioning/datasources/lab.yaml
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
+- name: Tell Grafana where the dashboards are
+  ansible.builtin.copy:
+    src: dashboards.yaml
+    dest: /etc/grafana/provisioning/dashboards/lab.yaml
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
+# Grafana notices changes to this file by itself.
+- name: Copy the dashboard
+  ansible.builtin.copy:
+    src: vms.json
+    dest: /etc/grafana/dashboards/vms.json
+    owner: root
+    group: grafana
+    mode: "0640"
+
+- name: Start Grafana now and at boot
+  ansible.builtin.systemd_service:
+    name: grafana-server
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Apply the settings now
+  ansible.builtin.meta: flush_handlers
+
+- name: Check the running Grafana
+  when: not ansible_check_mode
+  vars:
+    _grafana_url: "http://{{ grafana_listen_address }}:{{ grafana_listen_port }}"
+  block:
+    # The first start takes a while: database and plugin for Prometheus.
+    - name: Wait until Grafana answers
+      ansible.builtin.uri:
+        url: "{{ _grafana_url }}/api/health"
+      register: _grafana_health
+      until: _grafana_health is succeeded
+      retries: 60
+      delay: 3
+
+    - name: Try to log in with the password from the inventory
+      ansible.builtin.uri:
+        url: "{{ _grafana_url }}/api/user"
+        url_username: admin
+        url_password: "{{ grafana_admin_password }}"
+        force_basic_auth: true
+        status_code: [200, 401]
+      register: _grafana_login
+      no_log: true
+
+    # A new Grafana has the password "admin", which only works from the VM itself.
+    # Via stdin: the password is never in a file or in the process list.
+    - name: Set the password
+      ansible.builtin.command:
+        argv:
+          - runuser
+          - --user=grafana
+          - --
+          - /usr/share/grafana/bin/grafana
+          - cli
+          - --homepath=/usr/share/grafana
+          - --config=/etc/grafana/grafana.ini
+          - admin
+          - reset-admin-password
+          - --password-from-stdin
+        chdir: /usr/share/grafana
+        stdin: "{{ grafana_admin_password }}"
+      environment:
+        GF_PATHS_DATA: /var/lib/grafana
+        GF_PATHS_LOGS: /var/log/grafana
+        GF_LOG_MODE: console
+      when: _grafana_login.status == 401
+      changed_when: true
+      no_log: true
+
+    # Also asks Prometheus, so it fails if the plugin or the connection is missing.
+    - name: Check the data source
+      ansible.builtin.uri:
+        url: "{{ _grafana_url }}/api/datasources/uid/prometheus/health"
+        url_username: admin
+        url_password: "{{ grafana_admin_password }}"
+        force_basic_auth: true
+      register: _grafana_datasource
+      until: _grafana_datasource is succeeded
+      retries: 5
+      delay: 3
+      no_log: true
+
+    - name: Check that the dashboard is there
+      ansible.builtin.uri:
+        url: "{{ _grafana_url }}/api/dashboards/uid/lab-vms"
+        url_username: admin
+        url_password: "{{ grafana_admin_password }}"
+        force_basic_auth: true
+      register: _grafana_dashboard
+      until: _grafana_dashboard is succeeded
+      retries: 10
+      delay: 3
+      no_log: true

@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Service]
+Environment=GF_SERVER_HTTP_ADDR={{ grafana_listen_address }}
+Environment=GF_SERVER_HTTP_PORT={{ grafana_listen_port }}
+# Installed before the start if it is missing, otherwise updated.
+Environment=GF_PLUGINS_PREINSTALL_SYNC=prometheus
+Environment=GF_PLUGINS_DISABLE_PLUGINS={{ grafana_disabled_plugins | join(',') }}
+# No usage statistics, no requests for news. Updates come from apt.
+Environment=GF_ANALYTICS_REPORTING_ENABLED=false
+Environment=GF_ANALYTICS_CHECK_FOR_UPDATES=false
+Environment=GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false
+Environment=GF_NEWS_NEWS_FEED_ENABLED=false

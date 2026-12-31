@@ -1,0 +1,45 @@
+---
+# Password of the user "admin". Required; belongs in an encrypted file, see
+# ansible/README.md.
+grafana_admin_password: ""
+
+# Grafana only listens on the VM itself. Access is through an SSH tunnel.
+grafana_listen_address: 127.0.0.1
+grafana_listen_port: 3000
+
+# Where Grafana finds Prometheus.
+grafana_prometheus_url: http://127.0.0.1:9090
+
+# Debian has no Grafana package, so it comes from the repository of the
+# manufacturer. Updates stay within this major version, because a new one may
+# need changes here.
+grafana_repository_url: https://apt.grafana.com
+grafana_major_version: "13"
+
+# Fingerprint of the key that signs the repository, published on
+# https://apt.grafana.com. The role stops if the downloaded key is another one.
+grafana_repository_key_fingerprint: B53AE77BADB630A683046005963FA27710458545 # public, not a secret - gitleaks:allow
+
+# At startup, Grafana downloads a list of plugins by default. Only the one for
+# Prometheus is needed; these are switched off.
+grafana_disabled_plugins:
+  - cloudwatch
+  - elasticsearch
+  - grafana-advisor-app
+  - grafana-assistantonboarding-app
+  - grafana-azure-monitor-datasource
+  - grafana-exploretraces-app
+  - grafana-lokiexplore-app
+  - grafana-metricsdrilldown-app
+  - grafana-postgresql-datasource
+  - grafana-pyroscope-app
+  - grafana-pyroscope-datasource
+  - influxdb
+  - jaeger
+  - loki
+  - mssql
+  - mysql
+  - opentsdb
+  - stackdriver
+  - tempo
+  - zipkin

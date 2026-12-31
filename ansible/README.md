@@ -20,6 +20,7 @@ ansible/
 │   └── site.yml             # main playbook: hosts, router VM, all VMs, monitoring VM, OpenStack VM
 ├── roles/
 │   ├── base/                # what every VM has in common: SSH, updates, time
+│   ├── grafana/             # monitoring VM: dashboard for the metrics
 │   ├── node_exporter/       # metrics of a VM for Prometheus
 │   ├── openstack_host/      # what the OpenStack VM needs before Kolla-Ansible
 │   ├── prometheus/          # monitoring VM: collects the metrics
@@ -336,6 +337,7 @@ a VM of its own are in [ADR-0009](../docs/adr/0009-monitoring-in-its-own-vm.md).
 |---|---|---|
 | `node_exporter` | all VMs | offers the metrics on port 9100 |
 | `prometheus` | group `monitoring` | queries all VMs every 30 seconds, keeps the values for 30 days |
+| `grafana` | group `monitoring` | shows the values on one page |
 
 Each role has one tag, its name. Three settings belong together:
 
@@ -363,15 +365,39 @@ uv run --project public ansible mon01 -m ansible.builtin.command \
   -a "promtool query instant http://localhost:9090 up"
 ```
 
-**Web interface.** It has no login and only listens on `mon01` itself. Open a tunnel, then
-<http://localhost:9090>:
+**Password of Grafana.** Required. Create the encrypted file and enter the variable below, with at
+least 12 characters:
 
 ```sh
-ssh -N -L 9090:localhost:9090 -J ansible@192.0.2.2 ansible@198.51.100.30
+sops inventory/group_vars/monitoring.sops.yaml
 ```
 
-Status: tested in Ubuntu containers in December 2026, second run `changed=0`. Another lab VM could
-not read the metrics.
+```yaml
+grafana_admin_password: a-long-random-password
+```
+
+To change it, change the file and run the role again. A password changed in the web interface is set
+back on the next run.
+
+**Web interfaces.** Both only listen on `mon01` itself. Open a tunnel, then <http://localhost:3000>
+for Grafana (user `admin`) or <http://localhost:9090> for Prometheus, which has no login:
+
+```sh
+ssh -N -L 3000:localhost:3000 -L 9090:localhost:9090 -J ansible@192.0.2.2 ansible@198.51.100.30
+```
+
+**Dashboard.** `roles/grafana/files/vms.json` is the only copy, so changes cannot be saved in the web
+interface. To change it, edit a copy there, export it as JSON and replace the file.
+
+**Package source.** Debian has no Grafana package. It comes from the repository of the manufacturer,
+with three limits: the role checks the fingerprint of the signing key, `apt` takes nothing but
+`grafana` from there, and only within the major version `grafana_major_version`. The daily updates
+include it. Of the plugins Grafana normally downloads at startup, only the one for Prometheus is
+allowed.
+
+Status: Prometheus and Node Exporter are verified on Debian 13 in December 2026, second run
+`changed=0`; another lab VM could not read the metrics. The `grafana` role was tested in an Ubuntu
+container with a stand-in for the Grafana package.
 
 ## OpenStack VM
 
