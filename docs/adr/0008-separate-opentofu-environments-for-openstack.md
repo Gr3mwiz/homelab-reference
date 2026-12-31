@@ -25,7 +25,7 @@ Two environments next to `lab`, each with its own state:
 | Environment | Logged in as | Manages |
 |---|---|---|
 | `openstack` | administrator | project, user, limits, provider network, image, flavors |
-| `workloads` (follows) | user of the project, role `member` | network, router, security groups, instances |
+| `workloads` | user of the project, role `member` | network, router, security groups, instances |
 
 - `workloads` looks up image, flavor and provider network by name and does not read the state of
   `openstack`.

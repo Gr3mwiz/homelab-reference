@@ -24,10 +24,16 @@ fi
 
 # shellcheck source=scripts/lib/openstack-connection.sh
 source "$scripts_dir/lib/openstack-connection.sh"
-open_connection
+
+logins=(admin)
+# The project user exists only after the first "apply" of tofu/environments/openstack.
+if [[ -e "$project_file" ]]; then
+    logins+=(workloads)
+fi
+open_connection "${logins[@]}"
 
 # Other proxy settings would get in the way.
 run env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY -u no_proxy -u NO_PROXY \
     ALL_PROXY="$proxy_url" all_proxy="$proxy_url" \
-    OS_CLIENT_CONFIG_FILE="$clouds_file" OS_CLOUD=lab \
+    OS_CLIENT_CONFIG_FILE="$clouds_file" OS_CLOUD=admin \
     openstack "$@"

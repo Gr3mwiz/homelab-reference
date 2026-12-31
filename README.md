@@ -88,7 +88,7 @@ choice today; a switch can wait until the lab is further along.
 - **Backups by hand, no monitoring yet.** A restore of the OpenStack VM has been tested, see the
   [runbook](docs/runbooks/backup-and-restore.md). Scheduled backups and monitoring are planned.
 - **Little memory.** The OpenStack VM has 16 GB, enough for a few small instances.
-- **Instances stay off after a reboot** of the OpenStack VM until they are started again.
+- **Instances stay off after a reboot** of the OpenStack VM until OpenTofu starts them again.
 - **Ready-made container images.** Kolla publishes them for testing; a production environment
   would build its own.
 
@@ -150,7 +150,8 @@ VM module are described in [`tofu/README.md`](tofu/README.md). The first VM is t
 the [network plan](docs/network.md) and the [`router` role](ansible/README.md#router). Every VM
 then gets the [`base` role](ansible/README.md#all-vms).
 
-Finally, install OpenStack in its own VM, see [`openstack/README.md`](openstack/README.md).
+Finally, install OpenStack in its own VM, see [`openstack/README.md`](openstack/README.md), and
+create instances in it, see [`tofu/README.md`](tofu/README.md#openstack).
 
 ## How this was built
 

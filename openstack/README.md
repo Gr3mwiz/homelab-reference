@@ -92,7 +92,7 @@ The login data is built in memory for each run, from `globals.yml` and the encry
 ## Reboot of the VM
 
 The containers start by themselves; wait a few minutes until all are healthy. Instances stay off
-until they are started again (`server start`).
+until they are started again: `scripts/tofu-openstack.sh workloads apply` starts all of them.
 
 | Symptom after a reboot | Look at |
 |---|---|
