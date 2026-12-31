@@ -17,3 +17,9 @@ router_management_networks:
 # DNS servers the router asks for the lab, e.g. the upstream router.
 router_dns_servers:
   - 192.0.2.1
+
+# The monitoring VM may read the metrics of the router. It reaches the router at
+# its address in the lab network, not at the one Ansible uses.
+router_metrics_clients:
+  - 198.51.100.30
+prometheus_target_address: 198.51.100.1

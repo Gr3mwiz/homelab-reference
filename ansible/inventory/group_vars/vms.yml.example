@@ -7,7 +7,7 @@
 base_ssh_networks:
   - 198.51.100.1/32
 
-# Open ports for a group of VMs belong in group_vars/<group>.yml, for example:
-#
-# base_firewall_rules:
-#   - { protocol: tcp, port: 9100, from: ["198.51.100.20"] }
+# Every VM lets the monitoring VM read its metrics (Node Exporter). Ansible does
+# not merge lists: a group that sets this variable too must repeat the rule.
+base_firewall_rules:
+  - { protocol: tcp, port: 9100, from: ["198.51.100.30"] }

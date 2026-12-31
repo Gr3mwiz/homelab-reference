@@ -17,10 +17,12 @@ ansible/
 ├── playbooks/
 │   ├── ping.yml             # connectivity check, changes nothing
 │   ├── bootstrap.yml        # one-time setup of the automation user
-│   └── site.yml             # main playbook: hosts, router VM, all VMs, OpenStack VM
+│   └── site.yml             # main playbook: hosts, router VM, all VMs, monitoring VM, OpenStack VM
 ├── roles/
 │   ├── base/                # what every VM has in common: SSH, updates, time
+│   ├── node_exporter/       # metrics of a VM for Prometheus
 │   ├── openstack_host/      # what the OpenStack VM needs before Kolla-Ansible
+│   ├── prometheus/          # monitoring VM: collects the metrics
 │   ├── proxmox_host/        # Proxmox VE host configuration
 │   └── router/              # router VM: firewall, NAT, DNS
 └── collections/             # installed collections (gitignored)
@@ -293,7 +295,7 @@ Open the ports of a service in the `group_vars` of its group:
 
 ```yaml
 base_firewall_rules:
-  - { protocol: tcp, port: 9100, from: ["198.51.100.20"] }
+  - { protocol: tcp, port: 9100, from: ["198.51.100.30"] }
 ```
 
 If a VM is in several groups that set this list, only one of them counts, because Ansible does
@@ -324,6 +326,49 @@ Status: verified on Debian 13 in December 2026, on the router and on two lab VMs
 `changed=0`. The firewall was checked from one lab VM to the other: SSH was open before the role
 and blocked after it, also after a reboot. Both rollbacks were only tested in containers, they
 have never been needed on a real VM.
+
+## Monitoring
+
+Prometheus on `mon01` fetches CPU, memory, disk and network values from every VM. The reasons for
+a VM of its own are in [ADR-0009](../docs/adr/0009-monitoring-in-its-own-vm.md).
+
+| Role | Runs on | What it does |
+|---|---|---|
+| `node_exporter` | all VMs | offers the metrics on port 9100 |
+| `prometheus` | group `monitoring` | queries all VMs every 30 seconds, keeps the values for 30 days |
+
+Each role has one tag, its name. Three settings belong together:
+
+- `groups = ["monitoring"]` for the VM in `tofu/lab.tfvars`
+- `base_firewall_rules` in `group_vars/vms.yml`: opens port 9100 for `mon01`
+- `router_metrics_clients` and `prometheus_target_address` in `group_vars/router.yml`: the same for
+  the router, which has its own firewall and is reached at its lab address
+
+A new VM is monitored after the next run for the VM itself and for `mon01`. The instances in
+OpenStack are left out for now, because the router does not let `mon01` reach them.
+
+```sh
+uv run --project public ansible-playbook public/ansible/playbooks/site.yml --limit mon01
+uv run --project public ansible-playbook public/ansible/playbooks/site.yml \
+  --limit rt01,os-aio01 --tags firewall,node_exporter
+```
+
+**Is everything up?** `1` means that the last query worked, `0` that it failed:
+
+```sh
+uv run --project public ansible mon01 -m ansible.builtin.command \
+  -a "promtool query instant http://localhost:9090 up"
+```
+
+**Web interface.** It has no login and only listens on `mon01` itself. Open a tunnel, then
+<http://localhost:9090>:
+
+```sh
+ssh -N -L 9090:localhost:9090 -J ansible@192.0.2.2 ansible@198.51.100.30
+```
+
+Status: tested in Ubuntu containers in December 2026, second run `changed=0`. Another lab VM could
+not read the metrics.
 
 ## OpenStack VM
 

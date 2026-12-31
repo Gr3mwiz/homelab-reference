@@ -30,6 +30,16 @@
   become: true
   roles:
     - role: base
+    - role: node_exporter
+
+# After the VMs, so that there is something to query. The group comes from
+# "groups" in tofu/lab.tfvars.
+- name: Configure the monitoring VM
+  hosts: monitoring
+  gather_facts: false
+  become: true
+  roles:
+    - role: prometheus
 
 # Last, because it builds on the base role. The group comes from "groups" in
 # tofu/lab.tfvars.

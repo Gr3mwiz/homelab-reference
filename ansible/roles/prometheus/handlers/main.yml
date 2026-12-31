@@ -1,0 +1,11 @@
+---
+# In this order: a restart also reads the configuration again.
+- name: Reload Prometheus
+  ansible.builtin.systemd_service:
+    name: prometheus
+    state: reloaded
+
+- name: Restart Prometheus
+  ansible.builtin.systemd_service:
+    name: prometheus
+    state: restarted

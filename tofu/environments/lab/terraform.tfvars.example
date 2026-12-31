@@ -30,6 +30,16 @@ vms = {
     dns_servers = ["198.51.100.1"]
     jump_host   = "rt01"
   }
+  # Collects the metrics of all VMs.
+  mon01 = {
+    disk_size_gb = 30
+    groups       = ["monitoring"]
+    network_interfaces = [
+      { bridge = "vmbr1", ipv4_address = "198.51.100.30/24", ipv4_gateway = "198.51.100.1" },
+    ]
+    dns_servers = ["198.51.100.1"]
+    jump_host   = "rt01"
+  }
   # OpenStack, all services in one VM.
   os-aio01 = {
     cores        = 8
