@@ -1,0 +1,12 @@
+# Placeholder values only. Copy to your private repository as tofu/openstack.tfvars.
+# No secrets in this file: passwords come from the environment.
+
+# Networks and addresses: docs/network.md.
+provider_network = {
+  cidr     = "203.0.113.0/24"
+  gateway  = "203.0.113.1" # rt01
+  first_ip = "203.0.113.100"
+  last_ip  = "203.0.113.199"
+}
+
+# Everything in project_quota has a default, see variables.tf.

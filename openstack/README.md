@@ -82,6 +82,10 @@ public/scripts/openstack-lab.sh service list
 firewall of the VM only lets SSH in, so the script opens an SSH connection through the router and
 sends the requests through it (SOCKS proxy). No API port has to be opened.
 
+Projects, networks, images and flavors are managed by OpenTofu, see
+[`tofu/README.md`](../tofu/README.md#openstack). Use the client to look at them. With
+`--os-cloud workloads` it logs in as the user of that project instead of `admin`.
+
 The login data is built in memory for each run, from `globals.yml` and the encrypted passwords.
 `kolla-ansible post-deploy` would write it to files instead, which is why it is not used here.
 

@@ -62,7 +62,8 @@ Boxes with double sides are networks.
 - **Lab VMs get static addresses** from cloud-init, with `rt01` as gateway and DNS server.
   There is no DHCP server.
 - **OpenStack uses its card in the provider network without an address.** It hands out the
-  floating IPs itself. `203.0.113.1` is the gateway and DNS server of that network.
+  floating IPs itself, from `203.0.113.100` to `203.0.113.199`. `203.0.113.1` is the gateway and
+  DNS server of that network.
 - **IPv4 only.** `rt01` does not forward IPv6. It may still get an IPv6 address of its own from
   the upstream router. The firewall therefore covers IPv6 too and accepts only the messages
   that keep that address working, no SSH and no ping.

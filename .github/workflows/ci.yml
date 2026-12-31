@@ -63,8 +63,10 @@ jobs:
       # No API access needed: validate only checks the code.
       - name: Validate OpenTofu configuration
         run: |
-          tofu -chdir=tofu/environments/lab init -backend=false -input=false -lockfile=readonly
-          tofu -chdir=tofu/environments/lab validate
+          for environment in tofu/environments/*/; do
+            tofu -chdir="$environment" init -backend=false -input=false -lockfile=readonly
+            tofu -chdir="$environment" validate
+          done
 
       - name: Scan full git history for secrets
         run: gitleaks git --redact --no-banner --verbose
