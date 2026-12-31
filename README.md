@@ -15,11 +15,11 @@ explainable.
 
 ## Status
 
-Phase 5 (OpenStack) is complete and released as `v0.6.0`: OpenStack runs in a single VM,
-installed by Kolla-Ansible. A first instance was reachable through a floating IP and had internet
-access, but could not reach the lab or the network of the Proxmox VE host. After a reboot of the
-VM, all services come back without manual steps. Next up: Phase 6 – workloads on OpenStack, as
-code. See the [roadmap](docs/roadmap.md) for the phases, and the
+Phase 6 (workloads on OpenStack) is complete and released as `v0.7.0`. The chain from the hardware
+to a workload is code: OpenTofu creates the VMs and, logged in as an ordinary user of the cloud,
+networks and instances in OpenStack. New instances appear in the Ansible inventory by themselves and
+get the same baseline as every other VM. Prometheus and Grafana show the state of all of them. Next up:
+Phase 7 – backup and recovery. See the [roadmap](docs/roadmap.md) for the phases, and the
 [milestones](https://github.com/Gr3mwiz/homelab-reference/milestones) for open work.
 
 ## Architecture
@@ -33,7 +33,7 @@ flowchart TB
         rt["rt01<br/>router and firewall<br/>Debian, nftables"]
         lab[["Lab network"]]
         prov[["Provider network"]]
-        vms["Lab VMs"]
+        mon["mon01<br/>Prometheus, Grafana"]
         subgraph aio["os-aio01"]
             services["OpenStack services<br/>in containers"]
             instances["Instances"]
@@ -45,7 +45,7 @@ flowchart TB
     internet --- rt
     rt --- lab
     rt --- prov
-    lab --- vms
+    lab --- mon
     lab --- services
     prov -- "floating IPs" --- instances
 ```
@@ -54,8 +54,11 @@ flowchart TB
   rights it needs.
 - **Ansible** configures the host, the router and all VMs over SSH. **Kolla-Ansible** installs
   OpenStack the same way.
+- **Inside OpenStack,** OpenTofu creates networks and instances, Ansible configures them.
 - **The router is the only way out.** VMs and instances reach the internet, but no private
   networks outside their own. Networks, rules and tests are in the [network plan](docs/network.md).
+- **Monitoring** runs in its own VM, so it keeps working when OpenStack does not. It alone may
+  read the metrics of the other VMs.
 
 ## Key decisions
 
@@ -154,7 +157,8 @@ the [network plan](docs/network.md) and the [`router` role](ansible/README.md#ro
 then gets the [`base` role](ansible/README.md#all-vms).
 
 Finally, install OpenStack in its own VM, see [`openstack/README.md`](openstack/README.md), and
-create instances in it, see [`tofu/README.md`](tofu/README.md#openstack).
+create instances in it, see [`tofu/README.md`](tofu/README.md#openstack). To see how all of them are
+doing, add the [monitoring VM](ansible/README.md#monitoring).
 
 ## How this was built
 

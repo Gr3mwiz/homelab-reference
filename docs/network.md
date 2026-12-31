@@ -145,5 +145,7 @@ December 2026, all with the expected result:
   target that is switched off would look like a working firewall.
 - The result was the same after a reboot of `rt01` and after
   [rebuilding it from code](runbooks/rebuild-router.md).
+- Monitoring opened one port for one VM. From another lab VM, the metrics of `rt01`, `mon01` and an
+  instance stayed blocked, and so did those of `mon01` from an instance.
 - SSH over IPv6: the service on `rt01` listens there, but did not answer from the upstream
   network.
