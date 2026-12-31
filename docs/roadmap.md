@@ -86,10 +86,10 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
   - [x] As administrator: project, user, limits, provider network, image, flavors; [ADR-0008](adr/0008-separate-opentofu-environments-for-openstack.md)
   - [x] As user of the project: network, router, security group, instances; see [`tofu/README.md`](../tofu/README.md#instances)
 - [x] Ansible configuration of instances: in the inventory automatically, same `base` role as the VMs
-- [~] Monitoring (Prometheus, Grafana, Node Exporter)
+- [x] Monitoring (Prometheus, Grafana, Node Exporter)
   - [x] Prometheus in its own VM, Node Exporter on the lab VMs; [ADR-0009](adr/0009-monitoring-in-its-own-vm.md)
   - [x] Instances in OpenStack
-  - [ ] Grafana with dashboards as code
+  - [x] Grafana with a dashboard as code
 - [ ] Optional: k3s
 
 ## Phase 7 – Backup & recovery · `v0.8.0`

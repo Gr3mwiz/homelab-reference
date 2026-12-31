@@ -1,0 +1,22 @@
+---
+# Entry point of the grafana role: shows what Prometheus has collected. Data
+# source and dashboard are files, so a rebuilt VM looks the same again.
+
+- name: Check that a password is set
+  ansible.builtin.assert:
+    that: grafana_admin_password | length >= 12
+    fail_msg: >-
+      Set grafana_admin_password in the inventory, encrypted, with at least 12
+      characters. See ansible/README.md.
+    quiet: true
+  tags: grafana
+
+- name: Install Grafana
+  ansible.builtin.import_tasks: install.yml
+  tags: grafana
+
+# In check mode on a new VM, there is nothing to configure yet.
+- name: Configure Grafana
+  ansible.builtin.import_tasks: configure.yml
+  when: not (ansible_check_mode and (_grafana_source is changed or _grafana_package is changed))
+  tags: grafana

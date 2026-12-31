@@ -1,0 +1,109 @@
+---
+# Package repository of Grafana. Three limits, because it is not part of Debian:
+# only the expected key, only the package "grafana", only one major version.
+
+- name: Install the program that reads the key
+  ansible.builtin.apt:
+    name: gpg
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+  register: _grafana_gpg
+
+# Downloaded on every run, because the manufacturer extends the lifetime of the
+# key from time to time. This is only a copy to check, also in check mode; apt
+# does not use it.
+- name: Download the key of the repository
+  ansible.builtin.get_url:
+    url: "{{ grafana_repository_url }}/gpg.key"
+    dest: /usr/local/share/grafana-repository-key.asc
+    owner: root
+    group: root
+    mode: "0644"
+    force: true
+  changed_when: false
+  check_mode: false
+
+- name: Read the fingerprint of the key
+  ansible.builtin.command:
+    cmd: gpg --show-keys --with-colons /usr/local/share/grafana-repository-key.asc
+  register: _grafana_key_details
+  changed_when: false
+  check_mode: false
+  when: not (ansible_check_mode and _grafana_gpg is changed)
+
+# "pub" is the key itself, the next "fpr" line its fingerprint.
+- name: Check that it is the expected key and no other
+  ansible.builtin.assert:
+    that: >-
+      _grafana_key_details.stdout | regex_findall('(?m)^pub:.*\n(?:(?!fpr:).*\n)*fpr:+([0-9A-F]+):')
+      == [grafana_repository_key_fingerprint]
+    fail_msg: >-
+      The key of {{ grafana_repository_url }} is not the expected one. Compare it with
+      the announcements of Grafana before changing grafana_repository_key_fingerprint.
+    quiet: true
+  when: _grafana_key_details is not skipped
+
+- name: Trust the key for this repository
+  ansible.builtin.copy:
+    src: /usr/local/share/grafana-repository-key.asc
+    dest: /etc/apt/keyrings/grafana.asc
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  when: _grafana_key_details is not skipped
+
+# The more specific entry wins. Everything else from there is never installed.
+- name: Allow only this package from the repository
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (role grafana)
+      Package: grafana
+      Pin: version {{ grafana_major_version }}.*
+      Pin-Priority: 500
+
+      Package: *
+      Pin: origin {{ grafana_repository_url | urlsplit('hostname') }}
+      Pin-Priority: -1
+    dest: /etc/apt/preferences.d/grafana
+    owner: root
+    group: root
+    mode: "0644"
+
+# unattended-upgrades only installs packages of Debian by default.
+- name: Include Grafana in the daily updates
+  ansible.builtin.copy:
+    content: |
+      // Managed by Ansible (role grafana)
+      Unattended-Upgrade::Origins-Pattern:: "site={{ grafana_repository_url | urlsplit('hostname') }}";
+    dest: /etc/apt/apt.conf.d/61grafana
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Add the repository
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (role grafana)
+      Types: deb
+      URIs: {{ grafana_repository_url }}
+      Suites: stable
+      Components: main
+      Signed-By: /etc/apt/keyrings/grafana.asc
+    dest: /etc/apt/sources.list.d/grafana.sources
+    owner: root
+    group: root
+    mode: "0644"
+  register: _grafana_source
+
+- name: Install the package
+  ansible.builtin.apt:
+    name: grafana
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: "{{ 0 if _grafana_source is changed else 3600 }}"
+  register: _grafana_package
+  when: not (ansible_check_mode and _grafana_source is changed)
