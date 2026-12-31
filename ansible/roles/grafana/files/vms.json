@@ -120,7 +120,7 @@
         "defaults": {
           "unit": "s",
           "color": {
-            "mode": "palette-classic"
+            "mode": "palette-classic-by-name"
           },
           "decimals": 1
         },
@@ -172,7 +172,7 @@
         "defaults": {
           "unit": "percent",
           "color": {
-            "mode": "palette-classic"
+            "mode": "palette-classic-by-name"
           },
           "min": 0,
           "max": 100
@@ -221,7 +221,7 @@
         "defaults": {
           "unit": "percent",
           "color": {
-            "mode": "palette-classic"
+            "mode": "palette-classic-by-name"
           },
           "min": 0,
           "max": 100
@@ -270,7 +270,7 @@
         "defaults": {
           "unit": "bps",
           "color": {
-            "mode": "palette-classic"
+            "mode": "palette-classic-by-name"
           },
           "min": 0
         },
@@ -318,7 +318,7 @@
         "defaults": {
           "unit": "bps",
           "color": {
-            "mode": "palette-classic"
+            "mode": "palette-classic-by-name"
           },
           "min": 0
         },

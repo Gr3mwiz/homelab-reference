@@ -395,9 +395,9 @@ with three limits: the role checks the fingerprint of the signing key, `apt` tak
 include it. Of the plugins Grafana normally downloads at startup, only the one for Prometheus is
 allowed.
 
-Status: Prometheus and Node Exporter are verified on Debian 13 in December 2026, second run
-`changed=0`; another lab VM could not read the metrics. The `grafana` role was tested in an Ubuntu
-container with a stand-in for the Grafana package.
+Status: all three roles are verified on Debian 13 in December 2026, second run `changed=0`. Neither
+another lab VM nor an instance could read the metrics of others. Tested only in a
+container with a stand-in for Grafana: a wrong signing key, a changed password, and the daily update.
 
 ## OpenStack VM
 

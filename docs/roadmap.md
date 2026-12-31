@@ -81,7 +81,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 - [x] Kolla-Ansible: `globals.yml.example` public, real values and passwords private, see [`openstack/README.md`](../openstack/README.md)
 - [x] Deployment, smoke test (image, network, instance, floating IP) and reboot test
 
-## Phase 6 – Workloads on OpenStack · `v0.7.0`
+## Phase 6 – Workloads on OpenStack · `v0.7.0` · released
 - [x] OpenTofu `openstack` provider: project, networks, security groups, instances
   - [x] As administrator: project, user, limits, provider network, image, flavors; [ADR-0008](adr/0008-separate-opentofu-environments-for-openstack.md)
   - [x] As user of the project: network, router, security group, instances; see [`tofu/README.md`](../tofu/README.md#instances)
@@ -90,7 +90,7 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
   - [x] Prometheus in its own VM, Node Exporter on the lab VMs; [ADR-0009](adr/0009-monitoring-in-its-own-vm.md)
   - [x] Instances in OpenStack
   - [x] Grafana with a dashboard as code
-- [ ] Optional: k3s
+- [ ] k3s, planned for `v0.9.0`
 
 ## Phase 7 – Backup & recovery · `v0.8.0`
 - [~] VM backups to an external target: by hand for now, a schedule follows
