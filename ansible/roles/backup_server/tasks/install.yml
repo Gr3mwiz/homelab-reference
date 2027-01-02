@@ -46,7 +46,8 @@
     mode: "0644"
 
 # Without the recommended packages: ZFS and tools for a physical server.
-# The kernel stays the one of Debian.
+# The kernel stays the one of Debian. The package lists are always loaded: if that
+# failed right after adding the repository, the next run must try again.
 - name: Install the packages
   ansible.builtin.apt:
     name:
@@ -55,7 +56,6 @@
     state: present
     install_recommends: false
     update_cache: true
-    cache_valid_time: "{{ 0 if _backup_server_source is changed else 3600 }}"
   register: _backup_server_package
   when: not (ansible_check_mode and _backup_server_source is changed)
 

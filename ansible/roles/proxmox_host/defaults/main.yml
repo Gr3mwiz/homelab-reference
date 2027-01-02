@@ -111,3 +111,22 @@ proxmox_host_smtp_password: ""
 # Many providers only accept the address of the account as sender.
 proxmox_host_smtp_from: "{{ proxmox_host_smtp_username }}"
 proxmox_host_smtp_recipients: ["{{ proxmox_host_smtp_username }}"]
+
+# IDs of the VMs to back up every night. Empty = no backups. Only list what cannot
+# be created again from this repository. Needs the backup server (role
+# backup_server), see ansible/README.md.
+proxmox_host_backup_vms: []
+
+# File on the control node for the encryption key of the backups, ending in
+# .sops.yaml. Required for backups. Created on the first run; without this file, no
+# backup can be read if the host is lost.
+proxmox_host_backup_key_file: ""
+
+# Start time. If the host is off then, the backup runs after the next start.
+proxmox_host_backup_schedule: "22:00"
+
+# Names of the storage and the job on the host, and of the datastore on the
+# backup server (backup_server_datastore).
+proxmox_host_backup_storage: pbs
+proxmox_host_backup_job: nightly
+proxmox_host_backup_datastore: lab

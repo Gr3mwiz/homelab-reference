@@ -54,3 +54,9 @@
   ansible.builtin.import_tasks: notifications.yml
   when: proxmox_host_smtp_server | length > 0
   tags: notifications
+
+# Last, so that e-mails about failed backups already work.
+- name: Back up VMs to the backup server
+  ansible.builtin.import_tasks: backup.yml
+  when: proxmox_host_backup_vms | length > 0
+  tags: backup

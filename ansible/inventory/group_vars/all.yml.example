@@ -25,3 +25,9 @@ proxmox_host_api_token_file: "{{ inventory_dir }}/../secrets/proxmox-api-token.s
 # into group_vars/proxmox_hosts.sops.yaml, encrypted, see ansible/README.md.
 proxmox_host_smtp_server: smtp.lab.example
 proxmox_host_smtp_username: admin@lab.example
+
+# VMs to back up every night, and where the encryption key of the backups is
+# stored, encrypted with SOPS. Needs the backup server, see ansible/README.md.
+# Leave both out to run without backups.
+proxmox_host_backup_vms: [101]
+proxmox_host_backup_key_file: "{{ inventory_dir }}/../secrets/backup-encryption-key.sops.yaml"

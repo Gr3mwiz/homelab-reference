@@ -178,6 +178,7 @@ uv run ansible-playbook playbooks/site.yml
 | `storage` | allow cloud images and snippets on `proxmox_host_image_storage`, install the cloud-init file for all VMs |
 | `api_user` | user, role and token for OpenTofu, see [API access](#api-access-for-opentofu) |
 | `notifications` | e-mail notifications, only if `proxmox_host_smtp_server` is set, see [Notifications](#notifications) |
+| `backup` | nightly backups of the VMs in `proxmox_host_backup_vms`, see [Backups](#backups) |
 
 Use `--tags` or `--skip-tags` to run only a part, e.g. `--skip-tags updates` to change
 the configuration without installing updates.
@@ -449,9 +450,9 @@ already on the disk are used again.
 delete them. The role encrypts the token on the control node, as for
 [OpenTofu](#api-access-for-opentofu), in the file `backup_server_token_file`. To replace it, add
 `-e backup_server_token_rotate=true`. Port 8007 is open for the Proxmox VE host only
-(`base_firewall_rules`).
+(`base_firewall_rules`). After replacing the token, run the tag `backup` for the Proxmox VE host.
 
-**Jobs.** Backups are planned for 22:00. The server does the rest:
+**Jobs.** Backups start at 22:00, see [Backups](#backups). The server does the rest:
 
 | When | What |
 |---|---|
@@ -489,6 +490,44 @@ Status: tested with Proxmox Backup Server 4.2 in a Debian 13 container in Januar
 run changed nothing in this role. Checked there as well: a backup and its restore, deleting with the
 token (refused), a damaged backup (e-mail), a missing disk (backup refused) and a rebuild with the
 old disk.
+
+## Backups
+
+The `proxmox_host` role backs up the VMs in `proxmox_host_backup_vms` every night at 22:00, if the
+list is not empty. Only list what cannot be built again from this repository. The
+[backup server](#backup-server) has to be set up first, because its role creates the token.
+
+```sh
+uv run --project public ansible-playbook public/ansible/playbooks/site.yml --limit proxmox_hosts --tags backup
+```
+
+**Encryption.** The host encrypts every backup before it is sent. The first run creates the key and
+stores it with SOPS in `proxmox_host_backup_key_file`. **Commit this file and copy it off both
+machines: without the key, no backup can be read.** The role never replaces a key. It stops if the
+host uses another one than the file.
+
+**While the VM runs.** The VM is not stopped. The guest agent pauses its file systems for a moment, so
+a restored VM starts as if it had lost power. Databases have to cope with that, which is why a restore
+has to be tested.
+
+**Host switched off.** If the host was off at 22:00, the backup runs after the next start. That does
+not work the other way round: if only the backup server was off, the backup fails and the next one
+runs on the following day.
+
+**E-mails.** With [Notifications](#notifications), the host reports every backup, also the successful
+ones. If no e-mail arrives for days although the host was on, something is wrong.
+
+Useful commands on the host:
+
+```sh
+sudo pvesm list pbs                # all backups
+sudo pvesh create /nodes/$(hostname)/vzdump --vmid 101 --storage pbs --mode snapshot   # back up now
+```
+
+Status: tested with Proxmox VE 9.3 and Proxmox Backup Server 4.2 in containers in January 2027, second
+run `changed=0`. Checked there: two scheduled backups of a small running VM, a restore with the same
+checksum, no restore without the key, a restore with the key from SOPS, a server that is off (e-mail),
+a missed run and a replaced token. The guest agent was not part of that test.
 
 ## Notifications
 
