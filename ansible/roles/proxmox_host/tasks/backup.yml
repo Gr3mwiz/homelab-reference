@@ -1,0 +1,245 @@
+---
+# Scheduled, encrypted backups of selected VMs to the backup server.
+#
+# Skipped while proxmox_host_backup_vms is empty. The role backup_server must have
+# run before: it creates the token this host logs in with.
+#
+# The token and the encryption key are passed via stdin, so they do not show up in
+# the process list. That is why the storage is first added without them, disabled.
+
+- name: Check the settings for the backup
+  ansible.builtin.assert:
+    that:
+      - groups['backup_servers'] | default([]) | length == 1
+      - proxmox_host_backup_key_file is match('.+\.sops\.yaml$')
+    fail_msg: >-
+      There must be one host in the group backup_servers, and
+      proxmox_host_backup_key_file must be a path ending in .sops.yaml.
+    quiet: true
+
+- name: Read the certificate of the backup server
+  ansible.builtin.command:
+    cmd: proxmox-backup-manager cert info
+  delegate_to: "{{ groups['backup_servers'] | first }}"
+  register: _proxmox_host_backup_certificate
+  changed_when: false
+  check_mode: false
+
+# The server signs its certificate itself. With the fingerprint, this host accepts
+# that one and no other.
+- name: Collect the settings of the storage
+  ansible.builtin.set_fact:
+    _proxmox_host_backup_server: "{{ hostvars[groups['backup_servers'] | first].ansible_host }}"
+    _proxmox_host_backup_settings:
+      username: "{{ _proxmox_host_backup_login.backup_token_id }}"
+      fingerprint: >-
+        {{ _proxmox_host_backup_certificate.stdout | regex_search('Fingerprint \(sha256\): ([0-9a-f:]+)', '\1') | first }}
+      # Old backups are removed by the server. This host is not allowed to, and
+      # without this setting every backup would end with an error.
+      prune-backups: keep-all=1
+    _proxmox_host_backup_secret: "{{ _proxmox_host_backup_login.backup_token_secret }}"
+  vars:
+    _proxmox_host_backup_login: >-
+      {{ lookup('community.sops.sops', hostvars[groups['backup_servers'] | first].backup_server_token_file) | from_yaml }}
+  no_log: true
+
+# --- Encryption key. Without it, no backup can ever be read again. -------------
+
+- name: Look for the encrypted key on the control node
+  ansible.builtin.stat:
+    path: "{{ proxmox_host_backup_key_file }}"
+  delegate_to: localhost
+  become: false
+  register: _proxmox_host_backup_key_file
+
+- name: Read the token and the key on this host
+  ansible.builtin.slurp:
+    src: "/etc/pve/priv/storage/{{ proxmox_host_backup_storage }}.{{ item }}"
+  loop: [pw, enc]
+  register: _proxmox_host_backup_current
+  failed_when: false
+  no_log: true
+
+- name: Create the key and store it
+  when:
+    - not _proxmox_host_backup_key_file.stat.exists
+    - not ansible_check_mode
+  block:
+    # /run is in memory. kdf none: the key has no password, because the host has
+    # to use it at night. SOPS protects the stored copy.
+    - name: Create a new key
+      ansible.builtin.command:
+        argv: [proxmox-backup-client, key, create, /run/backup-encryption-key, --kdf, none]
+        creates: /run/backup-encryption-key
+      when: _proxmox_host_backup_current.results[1].content is not defined
+      changed_when: true
+
+    - name: Read the new key
+      ansible.builtin.slurp:
+        src: /run/backup-encryption-key
+      register: _proxmox_host_backup_new_key
+      when: _proxmox_host_backup_current.results[1].content is not defined
+      no_log: true
+
+    # A key already in use on this host is kept: older backups need it.
+    - name: Encrypt the key on the control node
+      community.sops.sops_encrypt:
+        path: "{{ proxmox_host_backup_key_file }}"
+        content_yaml:
+          backup_encryption_key: >-
+            {{ (_proxmox_host_backup_current.results[1].content
+                | default(_proxmox_host_backup_new_key.content, true)) | b64decode | trim }}
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+
+  always:
+    - name: Remove the unencrypted copy
+      ansible.builtin.file:
+        path: /run/backup-encryption-key
+        state: absent
+
+- name: Read the encrypted key
+  ansible.builtin.set_fact:
+    _proxmox_host_backup_key: >-
+      {{ (lookup('community.sops.sops', proxmox_host_backup_key_file) | from_yaml).backup_encryption_key | trim }}
+  when: _proxmox_host_backup_key_file.stat.exists or not ansible_check_mode
+  no_log: true
+
+- name: Stop if this host uses another key than the stored one
+  ansible.builtin.assert:
+    that: >-
+      _proxmox_host_backup_current.results[1].content is not defined
+      or _proxmox_host_backup_key is not defined
+      or (_proxmox_host_backup_current.results[1].content | b64decode | from_json).data
+         == (_proxmox_host_backup_key | from_json).data
+    fail_msg: >-
+      The key in /etc/pve/priv/storage/{{ proxmox_host_backup_storage }}.enc is not the
+      one in {{ proxmox_host_backup_key_file }}. Keep both: backups made with one
+      cannot be read with the other. Find out which backups need which key first.
+    quiet: true
+
+# --- Storage -------------------------------------------------------------------
+
+- name: Read the storages
+  ansible.builtin.command:
+    cmd: pvesh get /storage --output-format json
+  register: _proxmox_host_backup_storages
+  changed_when: false
+  check_mode: false
+
+# Proxmox VE cannot change these two afterwards.
+- name: Stop if the storage belongs to another server or datastore
+  ansible.builtin.assert:
+    that: >-
+      _proxmox_host_backup_storages.stdout | from_json
+      | selectattr('storage', 'equalto', proxmox_host_backup_storage)
+      | rejectattr('server', 'equalto', _proxmox_host_backup_server) | length == 0
+      and _proxmox_host_backup_storages.stdout | from_json
+      | selectattr('storage', 'equalto', proxmox_host_backup_storage)
+      | rejectattr('datastore', 'equalto', proxmox_host_backup_datastore) | length == 0
+    fail_msg: >-
+      The storage {{ proxmox_host_backup_storage }} points to another server or datastore.
+      If that is outdated, remove it with "pvesm remove {{ proxmox_host_backup_storage }}"
+      and run again. That deletes no backups. The key is stored in
+      {{ proxmox_host_backup_key_file }}.
+    quiet: true
+
+- name: Add the backup server as storage, still disabled
+  ansible.builtin.command:
+    argv: >-
+      {{ ['pvesm', 'add', 'pbs', proxmox_host_backup_storage, '--disable', '1', '--content', 'backup',
+          '--server', _proxmox_host_backup_server, '--datastore', proxmox_host_backup_datastore]
+         + (_proxmox_host_backup_settings | dict2items | map(attribute='key') | map('regex_replace', '^', '--')
+            | zip(_proxmox_host_backup_settings.values()) | flatten) }}
+  when: proxmox_host_backup_storage not in (_proxmox_host_backup_storages.stdout | from_json | map(attribute='storage'))
+  register: _proxmox_host_backup_added
+  changed_when: true
+
+- name: Create the directory for the token and the key
+  ansible.builtin.command:
+    argv: [mkdir, -p, /etc/pve/priv/storage]
+    creates: /etc/pve/priv/storage
+
+# dd, because /etc/pve does not support the file permissions copy would set. It
+# makes everything below priv/ readable for root only by itself.
+- name: Store the token
+  ansible.builtin.command:
+    cmd: "dd of=/etc/pve/priv/storage/{{ proxmox_host_backup_storage }}.pw status=none"
+    stdin: "{{ _proxmox_host_backup_secret }}"
+  when: >-
+    _proxmox_host_backup_added is changed
+    or _proxmox_host_backup_current.results[0].content | default('') | b64decode | trim != _proxmox_host_backup_secret
+  changed_when: true
+  no_log: true
+
+- name: Store the encryption key
+  ansible.builtin.command:
+    argv: [pvesm, set, "{{ proxmox_host_backup_storage }}", --encryption-key, /dev/stdin]
+    stdin: "{{ _proxmox_host_backup_key | default('') }}"
+  when: >-
+    _proxmox_host_backup_added is changed
+    or _proxmox_host_backup_current.results[1].content is not defined
+  changed_when: true
+  no_log: true
+
+- name: Correct the settings and switch the storage on
+  ansible.builtin.command:
+    argv: >-
+      {{ ['pvesm', 'set', proxmox_host_backup_storage, '--disable', '0']
+         + (_proxmox_host_backup_settings | dict2items | map(attribute='key') | map('regex_replace', '^', '--')
+            | zip(_proxmox_host_backup_settings.values()) | flatten) }}
+  vars:
+    _proxmox_host_backup_found: >-
+      {{ _proxmox_host_backup_storages.stdout | from_json
+         | selectattr('storage', 'equalto', proxmox_host_backup_storage) | first | default({}) }}
+  when: >-
+    _proxmox_host_backup_added is changed
+    or _proxmox_host_backup_found.disable | default(0) | int == 1
+    or _proxmox_host_backup_found | combine(_proxmox_host_backup_settings) != _proxmox_host_backup_found
+  changed_when: true
+
+- name: Check that the storage can be reached
+  ansible.builtin.command:
+    argv: [pvesm, status, --storage, "{{ proxmox_host_backup_storage }}"]
+  register: _proxmox_host_backup_status
+  changed_when: false
+  failed_when: _proxmox_host_backup_status.stdout is not search(proxmox_host_backup_storage ~ '\s+pbs\s+active')
+  when: not ansible_check_mode
+
+# --- Job -----------------------------------------------------------------------
+
+- name: Read the backup jobs
+  ansible.builtin.command:
+    cmd: pvesh get /cluster/backup --output-format json
+  register: _proxmox_host_backup_jobs
+  changed_when: false
+  check_mode: false
+
+# snapshot: the VM keeps running, the guest agent only pauses its file systems for
+# a moment. repeat-missed: if the host was off at that time, the backup runs after
+# the next start.
+- name: Set up the job
+  ansible.builtin.command:
+    argv: >-
+      {{ ['pvesh', 'set' if _proxmox_host_backup_found else 'create',
+          '/cluster/backup' ~ ('/' ~ proxmox_host_backup_job if _proxmox_host_backup_found else '')]
+         + ([] if _proxmox_host_backup_found else ['--id', proxmox_host_backup_job])
+         + (_proxmox_host_backup_options | dict2items | map(attribute='key') | map('regex_replace', '^', '--')
+            | zip(_proxmox_host_backup_options.values() | map('string')) | flatten) }}
+  vars:
+    _proxmox_host_backup_found: >-
+      {{ _proxmox_host_backup_jobs.stdout | from_json | selectattr('id', 'equalto', proxmox_host_backup_job) }}
+    _proxmox_host_backup_options:
+      enabled: 1
+      mode: snapshot
+      notes-template: "{{ '{{guestname}}' }}"
+      notification-mode: notification-system
+      repeat-missed: 1
+      schedule: "{{ proxmox_host_backup_schedule }}"
+      storage: "{{ proxmox_host_backup_storage }}"
+      vmid: "{{ proxmox_host_backup_vms | join(',') }}"
+  when: >-
+    not _proxmox_host_backup_found
+    or _proxmox_host_backup_found[0] | combine(_proxmox_host_backup_options) != _proxmox_host_backup_found[0]
+  changed_when: true
