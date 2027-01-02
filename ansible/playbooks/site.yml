@@ -50,3 +50,13 @@
   become: true
   roles:
     - role: openstack_host
+
+# Outside the lab host, see docs/adr/0010-backups-outside-the-lab-host.md. The
+# group comes from hosts.yml, because OpenTofu does not create this server.
+- name: Configure the backup server
+  hosts: backup_servers
+  gather_facts: false
+  become: true
+  roles:
+    - role: base
+    - role: backup_server

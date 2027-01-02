@@ -1,0 +1,170 @@
+---
+# Access for the Proxmox VE host: a user without a password and an API token.
+#
+# The role DatastoreBackup allows adding backups and reading the own ones, but not
+# deleting them. An attacker on the Proxmox VE host cannot remove old backups.
+#
+# The token is shown only once. As in the proxmox_host role, it is encrypted with
+# SOPS on the control node right away and never written to disk in plain text.
+
+- name: Read the existing users
+  ansible.builtin.command:
+    cmd: proxmox-backup-manager user list --output-format json
+  register: _backup_server_users
+  changed_when: false
+  check_mode: false
+
+- name: Create the user without a password
+  ansible.builtin.command:
+    argv: [proxmox-backup-manager, user, create, "{{ backup_server_user }}", --comment, "Proxmox VE host (managed by Ansible)"]
+  when: backup_server_user not in (_backup_server_users.stdout | from_json | map(attribute='userid'))
+  changed_when: true
+
+# Fails in check mode if the user does not exist yet.
+- name: Read the existing tokens of the user
+  ansible.builtin.command:
+    argv: [proxmox-backup-manager, user, list-tokens, "{{ backup_server_user }}", --output-format, json]
+  register: _backup_server_tokens
+  changed_when: false
+  failed_when: _backup_server_tokens.rc != 0 and not ansible_check_mode
+  check_mode: false
+
+- name: Look for the encrypted token on the control node
+  ansible.builtin.stat:
+    path: "{{ backup_server_token_file }}"
+  delegate_to: localhost
+  become: false
+  register: _backup_server_token_file
+
+- name: Compare the token on the server with the encrypted file
+  ansible.builtin.set_fact:
+    _backup_server_token_id: "{{ backup_server_user }}!{{ backup_server_token_name }}"
+    _backup_server_token_exists: >-
+      {{ _backup_server_tokens.rc == 0 and
+         backup_server_token_name in (_backup_server_tokens.stdout | from_json | map(attribute='token-name')) }}
+
+- name: Stop if the token exists but its secret is not stored
+  ansible.builtin.assert:
+    that: >-
+      not _backup_server_token_exists
+      or _backup_server_token_file.stat.exists
+      or backup_server_token_rotate | bool
+    fail_msg: >-
+      The token exists on the server, but {{ backup_server_token_file }} does not.
+      The secret cannot be read again. Create a new one with
+      -e backup_server_token_rotate=true.
+    quiet: true
+
+- name: Create the token and store its secret
+  when:
+    - not _backup_server_token_exists or backup_server_token_rotate | bool
+    - not ansible_check_mode
+  block:
+    - name: Delete the old token
+      ansible.builtin.command:
+        argv: [proxmox-backup-manager, user, delete-token, "{{ backup_server_user }}", "{{ backup_server_token_name }}"]
+      when: _backup_server_token_exists
+      changed_when: true
+
+    - name: Create the token
+      ansible.builtin.command:
+        argv: [proxmox-backup-manager, user, generate-token, "{{ backup_server_user }}", "{{ backup_server_token_name }}"]
+      register: _backup_server_token
+      changed_when: true
+      no_log: true
+
+    # SOPS takes the recipients from the .sops.yaml next to or above the file.
+    # The command prints "Result: " in front of the JSON.
+    - name: Encrypt the token on the control node
+      community.sops.sops_encrypt:
+        path: "{{ backup_server_token_file }}"
+        content_yaml:
+          backup_token_id: "{{ _backup_server_token_id }}"
+          backup_token_secret: "{{ (_backup_server_token.stdout | regex_replace('^Result: ', '') | from_json).value }}"
+        force: true
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+
+  rescue:
+    # Without its secret the token is useless, so do not leave it behind.
+    - name: Delete the token again
+      ansible.builtin.command:
+        argv: [proxmox-backup-manager, user, delete-token, "{{ backup_server_user }}", "{{ backup_server_token_name }}"]
+      changed_when: true
+      failed_when: false
+
+    - name: Stop because the token could not be created or stored
+      ansible.builtin.fail:
+        msg: >-
+          Creating or encrypting the token failed, see the error above. No token is
+          left on the server. Check that sops is in the PATH and that a .sops.yaml
+          covers {{ backup_server_token_file }}, then run again.
+
+# --- Permissions. After the token, because deleting a token also deletes them. ---
+
+- name: Read the existing permissions
+  ansible.builtin.command:
+    cmd: proxmox-backup-manager acl list --output-format json
+  register: _backup_server_acl
+  changed_when: false
+  check_mode: false
+
+# Both need the permission: a token never has more rights than its user, and none
+# of its own by default.
+- name: Allow the user and its token to add backups
+  ansible.builtin.command:
+    argv: [proxmox-backup-manager, acl, update, "/datastore/{{ backup_server_datastore }}", DatastoreBackup, --auth-id, "{{ item }}"]
+  loop:
+    - "{{ backup_server_user }}"
+    - "{{ _backup_server_token_id }}"
+  when: >-
+    _backup_server_acl.stdout | from_json
+    | selectattr('ugid', 'equalto', item)
+    | selectattr('roleid', 'equalto', 'DatastoreBackup')
+    | selectattr('path', 'equalto', '/datastore/' ~ backup_server_datastore) | length == 0
+  changed_when: true
+
+- name: Revoke all other permissions of the user and its token
+  ansible.builtin.command:
+    argv: [proxmox-backup-manager, acl, update, "{{ item.path }}", "{{ item.roleid }}", --auth-id, "{{ item.ugid }}", --delete, "true"]
+  loop: >-
+    {{ _backup_server_acl.stdout | from_json
+       | selectattr('ugid', 'in', [backup_server_user, _backup_server_token_id]) }}
+  loop_control:
+    label: "{{ item.ugid }}: {{ item.roleid }} on {{ item.path }}"
+  when: item.roleid != 'DatastoreBackup' or item.path != '/datastore/' ~ backup_server_datastore
+  changed_when: true
+
+# The token is passed via stdin, so it does not show up in the process list. The
+# server signs its certificate itself, hence the same file as authority.
+- name: Log in to the API with the new token
+  ansible.builtin.command:
+    argv:
+      - curl
+      - --silent
+      - --show-error
+      - --fail
+      - --output
+      - /dev/null
+      - --cacert
+      - /etc/proxmox-backup/proxy.pem
+      - --header
+      - "@-"
+      - "https://localhost:8007/api2/json/admin/datastore/{{ backup_server_datastore }}/status"
+    stdin: >-
+      Authorization: PBSAPIToken={{ _backup_server_token_id }}:{{ (_backup_server_token.stdout | regex_replace('^Result: ', '') | from_json).value }}
+  when: _backup_server_token.stdout is defined
+  register: _backup_server_login
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+# Separate task, because no_log above would hide the reason. curl does not
+# print the token.
+- name: Check that the login worked
+  ansible.builtin.assert:
+    that: _backup_server_login.rc == 0
+    fail_msg: "The token is stored, but the API login failed: {{ _backup_server_login.stderr | default('') }}"
+    quiet: true
+  when: _backup_server_login.rc is defined

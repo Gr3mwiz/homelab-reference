@@ -1,0 +1,36 @@
+---
+# A disk of its own, so that full backups never stop the system.
+
+- name: Look at the disk
+  ansible.builtin.command:
+    argv: [lsblk, --noheadings, --list, --output, "NAME,MOUNTPOINT", "{{ backup_server_disk }}"]
+  register: _backup_server_disk
+  changed_when: false
+  check_mode: false
+
+# More than one line: the disk has partitions, so it is not the empty one.
+- name: Check that it is not in use for something else
+  ansible.builtin.assert:
+    that:
+      - _backup_server_disk.stdout_lines | length == 1
+      - _backup_server_disk.stdout.split()[1] | default(backup_server_mount_point) == backup_server_mount_point
+    fail_msg: "{{ backup_server_disk }} has partitions or is mounted elsewhere. Check backup_server_disk."
+    quiet: true
+
+# Never formats a disk that already contains a file system. With ext4, it stays as
+# it is; with any other, this task fails.
+- name: Create the file system
+  community.general.filesystem:
+    dev: "{{ backup_server_disk }}"
+    fstype: ext4
+    opts: -L backup
+
+# nofail: without the disk, the server still boots and can be reached. Proxmox
+# Backup Server then rejects backups instead of writing them to the system disk.
+- name: Mount the disk now and at boot
+  ansible.posix.mount:
+    src: "{{ backup_server_disk }}"
+    path: "{{ backup_server_mount_point }}"
+    fstype: ext4
+    opts: defaults,nofail
+    state: mounted

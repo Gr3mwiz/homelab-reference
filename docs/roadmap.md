@@ -94,8 +94,9 @@ Layer 0  Hardware         single mini PC, Proxmox VE 9
 
 ## Phase 7 – Backup & recovery · `v0.8.0`
 - [~] VM backups to an external target: by hand for now, a schedule follows
+  - [x] Backup server outside the lab host; [ADR-0010](adr/0010-backups-outside-the-lab-host.md)
+  - [ ] Scheduled, encrypted backups of the OpenStack VM
 - [x] Restore test of the OpenStack VM; runbook ["Back up and restore the lab"](runbooks/backup-and-restore.md)
-- [ ] Optional: CI runner outside the lab for scheduled runs
 
 ## Phase 8 – Portfolio polish · `v1.0.0`
 - [ ] README: architecture diagram, quickstart, sanitized screenshots

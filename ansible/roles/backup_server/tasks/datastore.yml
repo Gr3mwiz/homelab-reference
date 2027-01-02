@@ -1,0 +1,87 @@
+---
+# The datastore and its three jobs. The server cleans up by itself, because the
+# Proxmox VE host must not be able to delete anything.
+
+- name: Read the datastores
+  ansible.builtin.command:
+    cmd: proxmox-backup-manager datastore list --output-format json
+  register: _backup_server_datastores
+  changed_when: false
+  check_mode: false
+
+# A subdirectory, because the top directory of the disk contains "lost+found".
+# After a rebuild of the server, the backups on the disk are used again.
+- name: Look for backups already on the disk
+  ansible.builtin.stat:
+    path: "{{ backup_server_mount_point }}/{{ backup_server_datastore }}/.chunks"
+  register: _backup_server_chunks
+
+- name: Create the datastore
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - datastore
+      - create
+      - "{{ backup_server_datastore }}"
+      - "{{ backup_server_mount_point }}/{{ backup_server_datastore }}"
+      - --gc-schedule
+      - "{{ backup_server_gc_schedule }}"
+      - --reuse-datastore
+      - "{{ _backup_server_chunks.stat.exists | lower }}"
+  when: backup_server_datastore not in (_backup_server_datastores.stdout | from_json | map(attribute='name'))
+  changed_when: true
+
+- name: Correct the schedule of the garbage collection
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - datastore
+      - update
+      - "{{ backup_server_datastore }}"
+      - --gc-schedule
+      - "{{ backup_server_gc_schedule }}"
+  vars:
+    _backup_server_found: >-
+      {{ _backup_server_datastores.stdout | from_json | selectattr('name', 'equalto', backup_server_datastore) }}
+  when:
+    - _backup_server_found | length > 0
+    - _backup_server_found[0]['gc-schedule'] | default('') != backup_server_gc_schedule
+  changed_when: true
+
+- name: Read the jobs
+  ansible.builtin.command:
+    argv: [proxmox-backup-manager, "{{ item }}", list, --output-format, json]
+  loop: [prune-job, verify-job]
+  register: _backup_server_jobs
+  changed_when: false
+  check_mode: false
+
+# Creates a missing job and corrects one with other values. Both commands take
+# the same options.
+- name: Set up the jobs
+  ansible.builtin.command:
+    argv: >-
+      {{ ['proxmox-backup-manager', item.type, 'update' if _backup_server_found else 'create', backup_server_datastore]
+         + (item.options | dict2items | map(attribute='key') | map('regex_replace', '^', '--')
+            | zip(item.options.values() | map('string')) | flatten) }}
+  vars:
+    _backup_server_found: >-
+      {{ _backup_server_jobs.results[index].stdout | from_json | selectattr('id', 'equalto', backup_server_datastore) }}
+  loop:
+    - type: prune-job
+      options:
+        store: "{{ backup_server_datastore }}"
+        schedule: "{{ backup_server_prune_schedule }}"
+        keep-daily: "{{ backup_server_keep_daily }}"
+        keep-weekly: "{{ backup_server_keep_weekly }}"
+        keep-monthly: "{{ backup_server_keep_monthly }}"
+    - type: verify-job
+      options:
+        store: "{{ backup_server_datastore }}"
+        schedule: "{{ backup_server_verify_schedule }}"
+        outdated-after: "{{ backup_server_verify_after_days }}"
+  loop_control:
+    index_var: index
+    label: "{{ item.type }}"
+  when: not _backup_server_found or _backup_server_found[0] | combine(item.options) != _backup_server_found[0]
+  changed_when: true

@@ -6,8 +6,9 @@
 # Safe to re-run: a second run reports no changes.
 #
 # VMs from OpenTofu (group "vms") are left out: cloud-init has already created
-# the user there, and root cannot log in. Without VMs, Ansible only warns that
-# there is no group "vms".
+# the user there, and root cannot log in. The same goes for the backup server
+# (group "backup_servers"). Without them, Ansible only warns that there is no
+# such group.
 #
 #   uv run ansible-playbook playbooks/bootstrap.yml
 #
@@ -28,7 +29,7 @@
         tasks_from: repositories
 
 - name: Create the automation user
-  hosts: all:!vms
+  hosts: all:!vms:!backup_servers
   gather_facts: false
   vars:
     ansible_user: root
@@ -96,7 +97,7 @@
         validate: /usr/sbin/visudo -cf %s
 
 - name: Verify access as the automation user
-  hosts: all:!vms
+  hosts: all:!vms:!backup_servers
   gather_facts: false
   vars:
     ansible_user: "{{ bootstrap_user }}"

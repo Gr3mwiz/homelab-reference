@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  author: Gr3mwiz
+  description: Proxmox Backup Server as the backup target of the reference lab
+  license: MIT
+  min_ansible_version: "2.22"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+dependencies: []

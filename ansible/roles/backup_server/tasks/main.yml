@@ -1,0 +1,33 @@
+---
+# Entry point of the backup_server role: Proxmox Backup Server on a Debian server
+# outside the lab host. The reasons are in docs/adr/0010-backups-outside-the-lab-host.md.
+
+- name: Check that a file for the encrypted token is set
+  ansible.builtin.assert:
+    that: backup_server_token_file is match('.+\.sops\.yaml$')
+    fail_msg: Set backup_server_token_file in the inventory to a path ending in .sops.yaml.
+    quiet: true
+  tags: backup_server
+
+- name: Prepare the disk for the backups
+  ansible.builtin.import_tasks: disk.yml
+  tags: backup_server
+
+- name: Install Proxmox Backup Server
+  ansible.builtin.import_tasks: install.yml
+  tags: backup_server
+
+# In check mode on a new server, there is nothing to configure yet.
+- name: Configure Proxmox Backup Server
+  when: not (ansible_check_mode and (_backup_server_source is changed or _backup_server_package is changed))
+  tags: backup_server
+  block:
+    - name: Configure the datastore
+      ansible.builtin.import_tasks: datastore.yml
+
+    - name: Configure the access of the Proxmox VE host
+      ansible.builtin.import_tasks: access.yml
+
+    - name: Configure notifications
+      ansible.builtin.import_tasks: notifications.yml
+      when: backup_server_smtp_server | length > 0

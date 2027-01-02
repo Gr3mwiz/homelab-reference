@@ -1,0 +1,19 @@
+---
+# Example variables for the backup server. Placeholder values only.
+# Copy next to your real inventory as group_vars/backup_servers.yml.
+
+# Networks that may log in with SSH. Must contain the control node.
+base_ssh_networks:
+  - 192.0.2.0/24
+
+# Only the Proxmox VE host may reach Proxmox Backup Server.
+base_firewall_rules:
+  - { protocol: tcp, port: 8007, from: ["192.0.2.10"] }
+
+# Where the token for the Proxmox VE host is stored, encrypted with SOPS.
+backup_server_token_file: "{{ inventory_dir }}/../secrets/backup-token.sops.yaml"
+
+# E-mail account for warnings and errors. The password goes into
+# group_vars/backup_servers.sops.yaml, encrypted, see ansible/README.md.
+backup_server_smtp_server: smtp.lab.example
+backup_server_smtp_username: admin@lab.example

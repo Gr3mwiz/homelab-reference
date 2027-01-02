@@ -1,0 +1,87 @@
+---
+# Packages from Proxmox, without a subscription. Proxmox recommends this repository
+# for tests only; the lab is one.
+
+- name: Look for the keys of the repository
+  ansible.builtin.stat:
+    path: /usr/share/keyrings/proxmox-archive-keyring.gpg
+  register: _backup_server_key
+
+# Only once. Afterwards, the package proxmox-archive-keyring updates the file.
+- name: Download the keys and compare the checksum
+  ansible.builtin.get_url:
+    url: "{{ backup_server_repository_key_url }}"
+    dest: /usr/share/keyrings/proxmox-archive-keyring.gpg
+    checksum: "sha256:{{ backup_server_repository_key_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: not _backup_server_key.stat.exists
+
+- name: Add the repository
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (role backup_server)
+      Types: deb
+      URIs: https://download.proxmox.com/debian/pbs
+      Suites: trixie
+      Components: pbs-no-subscription
+      Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
+    dest: /etc/apt/sources.list.d/proxmox.sources
+    owner: root
+    group: root
+    mode: "0644"
+  register: _backup_server_source
+
+# unattended-upgrades only installs packages of Debian by default. Proxmox also
+# replaces a few packages of Debian, so both have to be included.
+- name: Include Proxmox in the daily updates
+  ansible.builtin.copy:
+    content: |
+      // Managed by Ansible (role backup_server)
+      Unattended-Upgrade::Origins-Pattern:: "origin=Proxmox,codename=trixie";
+    dest: /etc/apt/apt.conf.d/61backup-server
+    owner: root
+    group: root
+    mode: "0644"
+
+# Without the recommended packages: ZFS and tools for a physical server.
+# The kernel stays the one of Debian.
+- name: Install the packages
+  ansible.builtin.apt:
+    name:
+      - proxmox-archive-keyring
+      - proxmox-backup-server
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: "{{ 0 if _backup_server_source is changed else 3600 }}"
+  register: _backup_server_package
+  when: not (ansible_check_mode and _backup_server_source is changed)
+
+# The base role has already run, before this repository was there.
+- name: Install the newer versions from the new repository
+  ansible.builtin.apt:
+    upgrade: dist
+  when:
+    - _backup_server_source is changed
+    - not ansible_check_mode
+
+# The package adds this repository. Without a subscription it answers with 401
+# Unauthorized, and every later "apt update" would fail.
+- name: Disable the enterprise repository
+  ansible.builtin.lineinfile:
+    path: /etc/apt/sources.list.d/pbs-enterprise.sources
+    regexp: "^Enabled:"
+    line: "Enabled: false"
+  when: not (ansible_check_mode and (_backup_server_source is changed or _backup_server_package is changed))
+
+- name: Start the services now and at boot
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - proxmox-backup
+    - proxmox-backup-proxy
+  when: not (ansible_check_mode and (_backup_server_source is changed or _backup_server_package is changed))
