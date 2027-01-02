@@ -12,13 +12,15 @@ ansible/
 │   ├── hosts.yml.example    # placeholder inventory (real inventory is never committed)
 │   └── group_vars/
 │       ├── all.yml.example     # placeholder variables (automation user, SSH keys)
+│       ├── backup_servers.yml.example  # placeholder variables (firewall, token, e-mail)
 │       ├── router.yml.example  # placeholder variables (networks, DNS servers)
 │       └── vms.yml.example     # placeholder variables (who may log in to the VMs)
 ├── playbooks/
 │   ├── ping.yml             # connectivity check, changes nothing
 │   ├── bootstrap.yml        # one-time setup of the automation user
-│   └── site.yml             # main playbook: hosts, router VM, all VMs, monitoring VM, OpenStack VM
+│   └── site.yml             # main playbook: hosts, router VM, all VMs, monitoring VM, OpenStack VM, backup server
 ├── roles/
+│   ├── backup_server/       # Proxmox Backup Server, outside the lab host
 │   ├── base/                # what every VM has in common: SSH, updates, time
 │   ├── grafana/             # monitoring VM: dashboard for the metrics
 │   ├── node_exporter/       # metrics of a VM for Prometheus
@@ -74,7 +76,7 @@ and merges them:
 
 | File | Content | Written by |
 |---|---|---|
-| `hosts.yml` | the Proxmox VE hosts | hand |
+| `hosts.yml` | the Proxmox VE hosts and the backup server | hand |
 | `vms.json` | the VMs, with address, user, groups and jump host | `scripts/tofu-lab.sh`, after every `apply` and `destroy` |
 | `instances.json` | the instances in OpenStack, in the same form | `scripts/tofu-openstack.sh`, after every `apply` and `destroy` of `workloads` |
 | `group_vars/` | variables per group | hand |
@@ -88,8 +90,8 @@ uv run --project public ansible-inventory --graph
 ```
 
 **A playbook reaches everything it names.** `site.yml` configures the Proxmox VE hosts, the
-router and all VMs, including the instances in OpenStack. Use `--limit proxmox_hosts`,
-`--limit vms`, `--limit instances` or the name of a VM for a part.
+router, the backup server and all VMs, including the instances in OpenStack. Use
+`--limit proxmox_hosts`, `--limit vms`, `--limit instances` or the name of a VM for a part.
 Some tags exist in several roles, so `--tags updates` without `--limit` also updates the host.
 
 ## First connection
@@ -422,6 +424,71 @@ is off and keeps its system name, `ens19`, instead of `eth1`. The role stops if 
 **Name of the VM.** RabbitMQ does not start if the name of the VM stands for `127.0.1.1`. Cloud-init
 writes exactly that to `/etc/hosts` at every boot, because Proxmox VE asks for it. The role changes
 the template cloud-init uses.
+
+## Backup server
+
+The `backup_server` role turns a Debian server outside the lab host into the target for the backups.
+The reasons are in [ADR-0010](../docs/adr/0010-backups-outside-the-lab-host.md). The server gets the
+[`base` role](#all-vms) first. All tasks of this role have the tag `backup_server`.
+
+**Before the first run.** Create the server by hand: Debian 13, the automation user with your SSH key
+and sudo, and a second, empty disk for the backups. Add it to the group `backup_servers` in
+`hosts.yml` and copy `inventory/group_vars/backup_servers.yml.example`. `bootstrap.yml` leaves the
+server out.
+
+```sh
+uv run --project public ansible-playbook public/ansible/playbooks/site.yml --limit backup_servers --check
+uv run --project public ansible-playbook public/ansible/playbooks/site.yml --limit backup_servers
+```
+
+**Disk.** The role formats `backup_server_disk` only if it is empty. It stops if the disk has
+partitions, another file system or is mounted elsewhere. After a rebuild of the server, backups
+already on the disk are used again.
+
+**Access.** The Proxmox VE host logs in with a token that may add backups and read them, but not
+delete them. The role encrypts the token on the control node, as for
+[OpenTofu](#api-access-for-opentofu), in the file `backup_server_token_file`. To replace it, add
+`-e backup_server_token_rotate=true`. Port 8007 is open for the Proxmox VE host only
+(`base_firewall_rules`).
+
+**Jobs.** Backups are planned for 22:00. The server does the rest:
+
+| When | What |
+|---|---|
+| daily, 23:30 | remove old backups: 7 daily, 4 weekly and 3 monthly ones stay |
+| daily, 04:00 | free the space they used (garbage collection) |
+| Sunday, 05:00 | read the backups and compare checksums |
+
+Days without a backup do not count, so the last seven stay even if the lab is off for a month.
+
+**E-mails.** Only for warnings and errors. Set the server and the user name in
+`group_vars/backup_servers.yml` and the password in an encrypted file:
+
+```sh
+sops inventory/group_vars/backup_servers.sops.yaml
+```
+
+```yaml
+backup_server_smtp_password: another-app-password
+```
+
+After every change the role sends a test e-mail and restores the old settings if that fails. No
+e-mail is sent when a backup is missing, because the server does not know that one was due.
+
+**Updates.** The daily updates include the packages of Proxmox. The kernel stays the one of Debian.
+
+Useful commands on the server:
+
+```sh
+sudo proxmox-backup-manager task list --all true        # what ran, and the result
+sudo proxmox-backup-manager garbage-collection status lab
+sudo proxmox-backup-manager verify-job run lab          # check new backups now
+```
+
+Status: tested with Proxmox Backup Server 4.2 in a Debian 13 container in January 2027; the second
+run changed nothing in this role. Checked there as well: a backup and its restore, deleting with the
+token (refused), a damaged backup (e-mail), a missing disk (backup refused) and a rebuild with the
+old disk.
 
 ## Notifications
 

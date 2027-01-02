@@ -20,3 +20,13 @@ all:
         # Automation user created by the bootstrap playbook.
         # Before bootstrapping, connect as root instead: -e ansible_user=root
         ansible_user: ansible
+
+    # Optional: Debian server outside the lab host for the backups, configured by
+    # the roles base and backup_server. Not in the group "vms": the lab cannot
+    # reach it, so it cannot be monitored from there either.
+    backup_servers:
+      hosts:
+        pbs01:
+          ansible_host: 192.0.2.20
+      vars:
+        ansible_user: ansible

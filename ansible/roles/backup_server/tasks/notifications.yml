@@ -1,0 +1,76 @@
+---
+# E-mails for warnings and errors: a damaged backup, a failed job. Nothing is sent
+# when all is well. As in the proxmox_host role, the two files are written as a
+# whole, because the command line tool takes the password as an argument, where
+# every local user can see it.
+#
+# The severities in notifications.cfg are one list on purpose: as separate lines,
+# all of them would have to match at once, so nothing would ever be sent. The test
+# e-mail does not show that, because it bypasses the matcher.
+
+- name: Check the e-mail settings
+  ansible.builtin.assert:
+    that:
+      - backup_server_smtp_username | length > 0
+      - backup_server_smtp_password | length > 0
+      - backup_server_smtp_recipients | length > 0
+    fail_msg: >-
+      Set backup_server_smtp_username, backup_server_smtp_password and
+      backup_server_smtp_recipients in the inventory.
+    quiet: true
+
+# The files do not exist until the first change.
+- name: Read the current notification settings
+  ansible.builtin.slurp:
+    src: "/etc/proxmox-backup/{{ item }}"
+  loop:
+    - notifications-priv.cfg
+    - notifications.cfg
+  register: _backup_server_notifications_current
+  failed_when: false
+  no_log: true
+
+- name: Write the notification settings
+  ansible.builtin.template:
+    src: "{{ item.name }}.j2"
+    dest: "/etc/proxmox-backup/{{ item.name }}"
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { name: notifications-priv.cfg, group: root, mode: "0600" }
+    - { name: notifications.cfg, group: backup, mode: "0640" }
+  loop_control:
+    label: "{{ item.name }}"
+  register: _backup_server_notifications
+  diff: false
+
+- name: Check the new settings
+  when:
+    - _backup_server_notifications is changed
+    - not ansible_check_mode
+  block:
+    - name: Send a test e-mail
+      ansible.builtin.command:
+        cmd: proxmox-backup-debug api create /config/notifications/targets/smtp/test
+      changed_when: false
+
+  rescue:
+    # Back to the old state, so the next run tries again. An empty file means the
+    # default settings.
+    - name: Restore the previous notification settings
+      ansible.builtin.copy:
+        content: "{{ item.content | default('') | b64decode }}"
+        dest: "/etc/proxmox-backup/{{ item.item }}"
+        mode: "{{ '0600' if item.item == 'notifications-priv.cfg' else '0640' }}"
+      loop: "{{ _backup_server_notifications_current.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      no_log: true
+
+    - name: Stop because the test e-mail could not be sent
+      ansible.builtin.fail:
+        msg: >-
+          The new settings do not work, see the error above. The previous ones are
+          active again. Check server, user name, password and whether the provider
+          allows sending from external programs.

@@ -46,3 +46,8 @@ Architecturally significant decisions are recorded as **Architecture Decision Re
 | [0003](0003-openstack-with-kolla-ansible.md) | OpenStack with Kolla-Ansible, all-in-one in a VM | Accepted |
 | [0004](0004-secrets-management-with-sops-and-age.md) | Secrets management with SOPS and age | Accepted |
 | [0005](0005-encrypted-state-in-the-private-repository.md) | Encrypted OpenTofu state in the private repository | Accepted |
+| [0006](0006-router-vm-with-debian-and-nftables.md) | Router VM with Debian and nftables | Accepted |
+| [0007](0007-openstack-release-and-guest-system.md) | OpenStack 2026.2 on Debian 13, with separate tooling | Accepted |
+| [0008](0008-separate-opentofu-environments-for-openstack.md) | Separate OpenTofu environments for OpenStack | Accepted |
+| [0009](0009-monitoring-in-its-own-vm.md) | Monitoring in its own VM | Accepted |
+| [0010](0010-backups-outside-the-lab-host.md) | Backups on a server outside the lab host | Accepted |

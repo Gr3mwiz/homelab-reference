@@ -1,0 +1,49 @@
+---
+# The disk for the backups, and nothing else. It is formatted if it is empty. The
+# name from "by-id" always means the same disk; sda and sdb may swap on a reboot.
+# This is the second SCSI disk of a VM on Proxmox VE.
+backup_server_disk: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1
+backup_server_mount_point: /srv/backup
+
+# Name of the datastore, the place for backups in Proxmox Backup Server.
+backup_server_datastore: lab
+
+# The Proxmox VE host logs in with a token of this user. It may add and read its
+# own backups, but not delete them.
+backup_server_user: lab@pbs
+backup_server_token_name: pve
+
+# Where the token is stored on the control node, encrypted with SOPS. Required.
+backup_server_token_file: ""
+# Replace the token. Only for a single run, with -e.
+backup_server_token_rotate: false
+
+# How many backups to keep. Days, weeks and months without a backup do not count.
+backup_server_keep_daily: 7
+backup_server_keep_weekly: 4
+backup_server_keep_monthly: 3
+
+# Backups start at 22:00. First remove the old ones, then free the space they
+# used, and once a week read everything to find damaged data.
+backup_server_prune_schedule: "23:30"
+backup_server_gc_schedule: "04:00"
+backup_server_verify_schedule: "sun 05:00"
+# Read a backup again when the last check is older than this.
+backup_server_verify_after_days: 30
+
+# E-mail account for warnings and errors. Empty server = no e-mails.
+backup_server_smtp_server: ""
+# 587 with starttls or 465 with tls, depending on the provider.
+backup_server_smtp_port: 587
+backup_server_smtp_mode: starttls
+backup_server_smtp_username: ""
+# Secret: set it in a SOPS-encrypted file, never here.
+backup_server_smtp_password: ""
+# Many providers only accept the address of the account as sender.
+backup_server_smtp_from: "{{ backup_server_smtp_username }}"
+backup_server_smtp_recipients: ["{{ backup_server_smtp_username }}"]
+
+# Keys that sign the packages of Proxmox. The checksum is published in the
+# documentation of Proxmox Backup Server, chapter "Debian Package Repositories".
+backup_server_repository_key_url: https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg
+backup_server_repository_key_sha256: 136673be77aba35dcce385b28737689ad64fd785a797e57897589aed08db6e45 # public, not a secret - gitleaks:allow

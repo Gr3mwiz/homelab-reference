@@ -1,0 +1,17 @@
+smtp: smtp
+	server {{ backup_server_smtp_server }}
+	port {{ backup_server_smtp_port }}
+	mode {{ backup_server_smtp_mode }}
+	username {{ backup_server_smtp_username }}
+	from-address {{ backup_server_smtp_from }}
+{% for recipient in backup_server_smtp_recipients %}
+	mailto {{ recipient }}
+{% endfor %}
+	author Proxmox Backup Server {{ inventory_hostname }}
+	comment Managed by Ansible (role backup_server)
+
+matcher: default-matcher
+	mode all
+	match-severity warning,error,unknown
+	target smtp
+	comment Send warnings and errors by e-mail. Managed by Ansible (role backup_server)
